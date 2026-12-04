@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>سند قبض | {{ booking.booking_reference }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Cairo', sans-serif; }
+        @media print {
+            .no-print { display: none !important; }
+            body { background: #ffffff !important; }
+            .receipt-sheet { box-shadow: none !important; border: none !important; margin: 0 !important; max-width: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-[#faf7f2] text-slate-900 min-h-screen py-8 px-4">
+    <!-- Action Toolbar -->
+    <div class="max-w-3xl mx-auto mb-5 flex items-center justify-between gap-3 no-print">
+        <a href="/admin/bookings" class="px-4 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50">
+            → العودة إلى الحجوزات
+        </a>
+        <button onclick="window.print()" class="px-5 py-2.5 rounded-xl bg-[#064e3b] hover:bg-emerald-900 text-white text-xs font-extrabold shadow-sm">
+            طباعة السند / حفظ PDF
+        </button>
+    </div>
+
+    <!-- Printable Receipt Sheet -->
+    <article class="receipt-sheet max-w-3xl mx-auto bg-white rounded-3xl border border-slate-200 shadow-lg p-8 sm:p-10 space-y-7">
+        <!-- Header -->
+        <header class="flex flex-wrap items-start justify-between gap-4 border-b-2 border-[#064e3b] pb-5">
+            <div>
+                <div class="text-xs font-extrabold text-[#b45309]">سند قبض وبيان حجز رسمي</div>
+                <h1 class="text-2xl font-extrabold text-[#064e3b] mt-1">{{ booking.resort.name }}</h1>
+                <p class="text-xs text-slate-500 mt-1">جميع المبالغ بالريال السعودي (SAR)</p>
+            </div>
+            <div class="text-left">
+                <div class="text-xs text-slate-500 font-semibold">الرقم المرجعي للحجز</div>
+                <div class="font-mono text-lg font-extrabold text-slate-900" dir="ltr">{{ booking.booking_reference }}</div>
+                <div class="text-xs font-bold text-slate-600 mt-1">الحالة: {{ booking.status }}</div>
+            </div>
+        </header>
+
+        <!-- Customer & Stay Details -->
+        <section class="grid grid-cols-2 sm:grid-cols-4 gap-4 rounded-2xl bg-slate-50 border border-slate-200 p-4 text-xs">
+            <div>
+                <div class="text-slate-500 font-semibold">اسم العميل</div>
+                <div class="font-extrabold text-slate-900 mt-0.5">{{ booking.customer_name }}</div>
+            </div>
+            <div>
+                <div class="text-slate-500 font-semibold">رقم الجوال</div>
+                <div class="font-extrabold text-slate-900 mt-0.5" dir="ltr">{{ booking.customer_phone }}</div>
+            </div>
+            <div>
+                <div class="text-slate-500 font-semibold">الدخول / الخروج</div>
+                <div class="font-extrabold text-slate-900 mt-0.5" dir="ltr">{{ booking.check_in_date }} → {{ booking.check_out_date }}</div>
+            </div>
+            <div>
+                <div class="text-slate-500 font-semibold">عدد الأيام</div>
+                <div class="font-extrabold text-slate-900 mt-0.5">{{ booking.days_count }} يوم</div>
+            </div>
+        </section>
+
+        <!-- Payments Table -->
+        <section class="space-y-2.5">
+            <h2 class="text-sm font-extrabold text-slate-900">كشف الدفعات والسندات المسجلة</h2>
+            {% if booking.payments %}
+                <table class="w-full border-collapse border border-slate-200 text-xs text-right">
+                    <thead class="bg-slate-100 font-extrabold text-slate-700">
+                        <tr>
+                            <th class="border border-slate-200 px-3 py-2.5">رقم السند</th>
+                            <th class="border border-slate-200 px-3 py-2.5">مرحلة الدفع</th>
+                            <th class="border border-slate-200 px-3 py-2.5">طريقة الدفع</th>
+                            <th class="border border-slate-200 px-3 py-2.5">المبلغ (ر.س)</th>
+                            <th class="border border-slate-200 px-3 py-2.5">ملاحظات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for payment in booking.payments %}
+                            <tr>
+                                <td class="border border-slate-200 px-3 py-2 font-mono font-bold" dir="ltr">{{ payment.receipt_number }}</td>
+                                <td class="border border-slate-200 px-3 py-2 font-bold">
+                                    {% if payment.payment_stage == 'booking_deposit' %}عربون تأكيد الحجز
+                                    {% elif payment.payment_stage == 'security_deposit' %}تأمين مسترد (عهدة)
+                                    {% elif payment.payment_stage == 'remaining_rent' %}باقي مبلغ الإيجار
+                                    {% else %}{{ payment.payment_stage }}{% endif %}
+                                </td>
+                                <td class="border border-slate-200 px-3 py-2">
+                                    {% if payment.payment_method == 'bank_transfer' %}تحويل بنكي
+                                    {% elif payment.payment_method == 'payment_link' %}رابط دفع
+                                    {% elif payment.payment_method == 'cash' %}نقداً
+                                    {% else %}{{ payment.payment_method }}{% endif %}
+                                </td>
+                                <td class="border border-slate-200 px-3 py-2 font-extrabold">{{ payment.amount }}</td>
+                                <td class="border border-slate-200 px-3 py-2 text-slate-600">{{ payment.notes or '—' }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <div class="rounded-xl border border-dashed border-slate-300 p-5 text-center text-xs text-slate-500 font-semibold">
+                    لا توجد دفعات مسجلة لهذا الحجز حتى الآن.
+                </div>
+            {% endif %}
+        </section>
+
+        <!-- Rent Summary + Security Custody Separation -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div class="rounded-2xl border border-slate-200 p-4 space-y-2">
+                <h3 class="font-extrabold text-slate-900 border-b border-slate-100 pb-2">ملخص حساب الإيجار</h3>
+                <div class="flex justify-between">
+                    <span class="text-slate-600">إجمالي الإيجار:</span>
+                    <span class="font-extrabold">{{ total_rent }} ر.س</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-600">إجمالي المدفوع للإيجار:</span>
+                    <span class="font-extrabold text-emerald-800">{{ paid_rent }} ر.س</span>
+                </div>
+                <div class="flex justify-between pt-2 border-t border-slate-100">
+                    <span class="font-bold text-slate-800">المتبقي من الإيجار:</span>
+                    <span class="font-extrabold text-slate-950">{{ remaining_rent }} ر.س</span>
+                </div>
+            </div>
+
+            <div class="rounded-2xl border border-amber-200 bg-amber-50/50 p-4 space-y-2">
+                <h3 class="font-extrabold text-amber-950 border-b border-amber-200 pb-2">بيان عهدة التأمين المسترد</h3>
+                {% if booking.security_settlement %}
+                    <div class="flex justify-between">
+                        <span class="text-slate-700">أصل التأمين المستلم:</span>
+                        <span class="font-bold">{{ booking.security_settlement.original_security_amount }} ر.س</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-700">خصم التلفيات:</span>
+                        <span class="font-bold text-rose-700">{{ booking.security_settlement.deducted_amount }} ر.س</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-700">المبلغ المسترد للعميل:</span>
+                        <span class="font-extrabold text-emerald-800">{{ booking.security_settlement.refunded_amount }} ر.س</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-700">طريقة الاسترداد:</span>
+                        <span class="font-bold">
+                            {% if booking.security_settlement.refund_method == 'bank_transfer' %}تحويل بنكي{% else %}نقداً{% endif %}
+                        </span>
+                    </div>
+                    {% if booking.security_settlement.deduction_reason %}
+                        <div class="pt-1.5 border-t border-amber-200 text-rose-800">
+                            سبب الخصم: <span class="font-bold">{{ booking.security_settlement.deduction_reason }}</span>
+                        </div>
+                    {% endif %}
+                {% else %}
+                    <div class="flex justify-between">
+                        <span class="text-slate-700">مبلغ التأمين المحتجز كعهدة:</span>
+                        <span class="font-extrabold text-amber-950">{{ security_collected }} ر.س</span>
+                    </div>
+                    <p class="text-[11px] text-amber-800 leading-relaxed">
+                        مبلغ التأمين يُحتفظ به كعهدة مستردة ويُعاد للعميل عند المغادرة بعد التأكد من سلامة المرافق.
+                    </p>
+                {% endif %}
+            </div>
+        </section>
+
+        <!-- Signatures Footer -->
+        <footer class="pt-8 border-t border-slate-200 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-600">
+            <div>توقيع المستلم / إدارة الاستراحة: _______________________</div>
+            <div>تاريخ الإصدار: <span class="font-bold" dir="ltr">{{ printed_on }}</span></div>
+        </footer>
+    </article>
+</body>
+</html>

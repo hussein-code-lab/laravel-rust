@@ -9,208 +9,335 @@ use crate::models::{
 
 #[seeder]
 pub async fn resorts() -> laravel::Result<()> {
-    let diriyah = create!(Resort {
-        name: "شاليه ومنتجع الدرعية الملكي",
-        slug: "al-diriyah-royal-lounge",
-        description: "منتجع عائلي فاخر في قلب الدرعية يتميز بتصميم نجدي عصري ومسبح مدفأ ومجالس منفصلة مع مسطحات خضراء واسعة.",
-        price_per_day: Decimal::from(1800),
-        map_url: "https://maps.google.com/?q=24.7346,46.5754",
-        whatsapp_number: "966501112233",
-        snapchat_url: Some("https://snapchat.com/add/diriyah_royal".to_owned()),
-        tiktok_url: Some("https://tiktok.com/@diriyah_royal".to_owned()),
-        features: db::Json(vec![
-            "مسبح خاص مدفأ بحاجز أمان للأطفال".to_owned(),
-            "مجلس رجال ومجلس نساء منفصلين".to_owned(),
-            "مسطحات خضراء وجلسات خارجية فاخرة".to_owned(),
-            "مطبخ مجهز بالكامل ومنطقة شواء".to_owned(),
-            "مواقف سيارات خاصة مظللة".to_owned(),
-        ]),
-        images: db::Json(vec![
-            "https://cdn.example.sa/resorts/diriyah-pool.jpg".to_owned(),
-            "https://cdn.example.sa/resorts/diriyah-majlis.jpg".to_owned(),
-            "https://cdn.example.sa/resorts/diriyah-garden.jpg".to_owned(),
-        ]),
-        is_active: true,
-    })
+    super::seed_images::ensure_seed_images().await?;
+
+    let diriyah = Resort::update_or_create(
+        Resort::slug.eq("al-diriyah-royal-resort"),
+        create!(Resort {
+            name: "منتجع وشاليهات الدرعية الملكي",
+            description: "منتجع فاخر في قلب الدرعية يجمع بين الطراز النجدي الأصيل والخصوصية التامة، يضم مسبحاً خارجياً مدفأً، مجلساً ملكياً يتسع لـ 30 ضيفاً، ومسطحات خضراء واسعة مع منطقة شواء متكاملة.",
+            price_per_day: Decimal::from(2200),
+            map_url: "https://maps.google.com/?q=24.7346,46.5754",
+            whatsapp_number: "966500001111",
+            snapchat_url: Some("https://snapchat.com/add/diriyah_royal".to_owned()),
+            tiktok_url: Some("https://tiktok.com/@diriyah_royal".to_owned()),
+            features: db::Json(vec![
+                "مسبح خاص مدفأ".to_owned(),
+                "مجلس ملكي 30 ضيف".to_owned(),
+                "مسطحات خضراء".to_owned(),
+                "ركن شواء متكامل".to_owned(),
+                "إنترنت فاي فاي سريع".to_owned(),
+                "مواقف سيارات خاصة".to_owned(),
+                "نظام صوتي متكامل".to_owned(),
+                "خصوصية تامة".to_owned(),
+            ]),
+            images: db::Json(vec![
+                "/uploads/resorts/seed/diriyah-pool.png".to_owned(),
+                "/uploads/resorts/seed/diriyah-majlis.png".to_owned(),
+                "/uploads/resorts/seed/diriyah-evening.png".to_owned(),
+            ]),
+            is_active: true,
+            ..
+        }),
+    )
     .await?;
 
-    let ammariyah = create!(Resort {
-        name: "استراحة العمارية الفاخرة",
-        slug: "al-ammariyah-luxury-istiraha",
-        description: "استراحة رحبة في العمارية مجهزة ببيت شعر ملكي ومسبح بخصوصية تامة وملعب رياضي ومرافق متكاملة للعائلات.",
-        price_per_day: Decimal::from(1250),
-        map_url: "https://maps.google.com/?q=24.8152,46.4478",
-        whatsapp_number: "966554443322",
-        snapchat_url: Some("https://snapchat.com/add/ammariyah_lounge".to_owned()),
-        tiktok_url: None::<String>,
-        features: db::Json(vec![
-            "مسبح عائلي مغلق بخصوصية تامة".to_owned(),
-            "بيت شعر ملكي ومشب نار".to_owned(),
-            "ملعب كرة قدم وطائرة".to_owned(),
-            "ألعاب أطفال مائية".to_owned(),
-            "إنترنت فايبر عالي السرعة".to_owned(),
-        ]),
-        images: db::Json(vec![
-            "https://cdn.example.sa/resorts/ammariyah-exterior.jpg".to_owned(),
-            "https://cdn.example.sa/resorts/ammariyah-tent.jpg".to_owned(),
-        ]),
-        is_active: true,
-    })
+    let ammariya = Resort::update_or_create(
+        Resort::slug.eq("al-ammariya-premium-lounge"),
+        create!(Resort {
+            name: "استراحة العمارية بريميوم",
+            description: "استراحة عصرية هادئة في العمارية بإطلالة جبلية مميزة، مثالية للتجمعات العائلية والمناسبات الخاصة، مزودة بصالة زجاجية مطلة على المسبح وجلسات نار خارجية.",
+            price_per_day: Decimal::from(1450),
+            map_url: "https://maps.google.com/?q=24.8152,46.4478",
+            whatsapp_number: "966500002222",
+            snapchat_url: Some("https://snapchat.com/add/ammariya_premium".to_owned()),
+            tiktok_url: Some("https://tiktok.com/@ammariya_premium".to_owned()),
+            features: db::Json(vec![
+                "إطلالة جبلية".to_owned(),
+                "صالة زجاجية مكيفة".to_owned(),
+                "جلسة نار خارجية".to_owned(),
+                "مسبح متدرج".to_owned(),
+                "مطبخ تحضيري متكامل".to_owned(),
+                "ألعاب أطفال".to_owned(),
+                "بوابة إلكترونية".to_owned(),
+            ]),
+            images: db::Json(vec![
+                "/uploads/resorts/seed/ammariya-pool.png".to_owned(),
+                "/uploads/resorts/seed/ammariya-lounge.png".to_owned(),
+                "/uploads/resorts/seed/ammariya-firepit.png".to_owned(),
+            ]),
+            is_active: true,
+            ..
+        }),
+    )
+    .await?;
+
+    let obhur = Resort::update_or_create(
+        Resort::slug.eq("obhur-golden-chalet"),
+        create!(Resort {
+            name: "شاليه أبحر الذهبي — جدة",
+            description: "شاليه فاخر في أبحر الشمالية بجدة بتصميم ساحلي راقٍ، يضم مسبحاً بانورامياً، تراساً علوياً للجلسات المسائية، وجناحاً رئيسياً بإطلالة مباشرة على الحديقة.",
+            price_per_day: Decimal::from(1850),
+            map_url: "https://maps.google.com/?q=21.7458,39.0938",
+            whatsapp_number: "966500003333",
+            snapchat_url: Some("https://snapchat.com/add/obhur_golden".to_owned()),
+            tiktok_url: Some("https://tiktok.com/@obhur_golden".to_owned()),
+            features: db::Json(vec![
+                "تصميم ساحلي حديث".to_owned(),
+                "مسبح بانورامي".to_owned(),
+                "تراس مسائي".to_owned(),
+                "جناح نوم رئيسي".to_owned(),
+                "شاشة سينما خارجية".to_owned(),
+                "خدمة ضيافة اختيارية".to_owned(),
+                "مواقف مظللة".to_owned(),
+            ]),
+            images: db::Json(vec![
+                "/uploads/resorts/seed/obhur-pool.png".to_owned(),
+                "/uploads/resorts/seed/obhur-terrace.png".to_owned(),
+                "/uploads/resorts/seed/obhur-suite.png".to_owned(),
+            ]),
+            is_active: true,
+            ..
+        }),
+    )
     .await?;
 
     let today = laravel::time::today();
     let now = laravel::now().timestamp();
 
-    // 1. Pending booking (does not block dates yet; ready to confirm or pay booking_deposit)
-    let pending_in = today.plus(10.days());
-    create!(Booking {
-        booking_reference: "BK-2026-P101",
-        resort: &diriyah,
-        customer_name: "عبدالله بن فهد العتيبي",
-        customer_phone: "0508881122",
-        check_in_date: pending_in,
-        days_count: 2_i32,
-        check_out_date: pending_in.plus(2.days()),
-        total_rent_amount: Decimal::from(3600),
-        status: BookingStatus::Pending,
-        notes: Some("طلب حجز عائلي لعطلة نهاية الأسبوع".to_owned()),
-    })
+    // 1. Pending booking (does not lock dates until confirmed)
+    let bk1_in = today.plus(10.days());
+    Booking::update_or_create(
+        Booking::booking_reference.eq("BK-2026-1001"),
+        create!(Booking {
+            resort: &diriyah,
+            customer_name: "فهد بن عبدالعزيز العتيبي",
+            customer_phone: "0551112233",
+            check_in_date: bk1_in,
+            days_count: 2_i32,
+            check_out_date: bk1_in.plus(2.days()),
+            total_rent_amount: Decimal::from(4400),
+            status: BookingStatus::Pending,
+            notes: Some("طلب حجز بانتظار تأكيد العربون".to_owned()),
+            ..
+        }),
+    )
     .await?;
 
-    // 2. Confirmed booking with all 3 payment stages collected (security deposit held in custody)
-    let confirmed_in = today.plus(3.days());
-    let confirmed_booking = create!(Booking {
-        booking_reference: "BK-2026-C202",
-        resort: &diriyah,
-        customer_name: "سلمان بن عبدالعزيز القحطاني",
-        customer_phone: "0552223344",
-        check_in_date: confirmed_in,
-        days_count: 2_i32,
-        check_out_date: confirmed_in.plus(2.days()),
-        total_rent_amount: Decimal::from(3600),
-        status: BookingStatus::Confirmed,
-        notes: Some("تم استلام كامل الإيجار والتأمين المسترد".to_owned()),
-    })
+    // 2. Confirmed booking with partial rent (1000 deposit) + 500 SAR security custody
+    let bk2_in = today.plus(3.days());
+    let bk2 = Booking::update_or_create(
+        Booking::booking_reference.eq("BK-2026-1002"),
+        create!(Booking {
+            resort: &diriyah,
+            customer_name: "سلطان بن محمد القحطاني",
+            customer_phone: "0552223344",
+            check_in_date: bk2_in,
+            days_count: 2_i32,
+            check_out_date: bk2_in.plus(2.days()),
+            total_rent_amount: Decimal::from(4400),
+            status: BookingStatus::Confirmed,
+            notes: Some("تم استلام العربون والتأمين المسترد، المتبقي 3400 ريال عند الدخول".to_owned()),
+            ..
+        }),
+    )
     .await?;
 
-    create!(BookingPayment {
-        receipt_number: "RCP-2026-C202-01",
-        booking: &confirmed_booking,
-        payment_stage: PaymentStage::BookingDeposit,
-        amount: Decimal::from(1000),
-        payment_method: PaymentMethod::BankTransfer,
-        paid_at: now.minus(2.days()),
-        notes: Some("عربون تأكيد الحجز - تحويل الراجحي".to_owned()),
-    })
+    BookingPayment::update_or_create(
+        BookingPayment::receipt_number.eq("RCP-2026-1002-01"),
+        create!(BookingPayment {
+            booking: &bk2,
+            payment_stage: PaymentStage::BookingDeposit,
+            amount: Decimal::from(1000),
+            payment_method: PaymentMethod::BankTransfer,
+            paid_at: now.minus(2.hours()),
+            notes: Some("عربون تأكيد الحجز - تحويل بنكي".to_owned()),
+            ..
+        }),
+    )
     .await?;
 
-    create!(BookingPayment {
-        receipt_number: "RCP-2026-C202-02",
-        booking: &confirmed_booking,
-        payment_stage: PaymentStage::RemainingRent,
-        amount: Decimal::from(2600),
-        payment_method: PaymentMethod::PaymentLink,
-        paid_at: now.minus(1.day()),
-        notes: Some("باقي مبلغ الإيجار عبر رابط الدفع".to_owned()),
-    })
+    BookingPayment::update_or_create(
+        BookingPayment::receipt_number.eq("RCP-2026-1002-02"),
+        create!(BookingPayment {
+            booking: &bk2,
+            payment_stage: PaymentStage::SecurityDeposit,
+            amount: Decimal::from(500),
+            payment_method: PaymentMethod::BankTransfer,
+            paid_at: now.minus(1.hour()),
+            notes: Some("تأمين مسترد (عهدة)".to_owned()),
+            ..
+        }),
+    )
     .await?;
 
-    create!(BookingPayment {
-        receipt_number: "RCP-2026-C202-03",
-        booking: &confirmed_booking,
-        payment_stage: PaymentStage::SecurityDeposit,
-        amount: Decimal::from(1000),
-        payment_method: PaymentMethod::Cash,
-        paid_at: now.minus(1.day()),
-        notes: Some("تأمين مسترد (عهدة لدى الإدارة)".to_owned()),
-    })
+    // 3. Checked-in booking with full rent paid + 500 SAR security deposit held in custody
+    let bk3_in = today;
+    let bk3 = Booking::update_or_create(
+        Booking::booking_reference.eq("BK-2026-1003"),
+        create!(Booking {
+            resort: &obhur,
+            customer_name: "عبدالله بن ناصر الدوسري",
+            customer_phone: "0553334455",
+            check_in_date: bk3_in,
+            days_count: 2_i32,
+            check_out_date: bk3_in.plus(2.days()),
+            total_rent_amount: Decimal::from(3700),
+            status: BookingStatus::CheckedIn,
+            notes: Some("تم تسجيل الدخول واستلام كامل الإيجار والتأمين المسترد".to_owned()),
+            ..
+        }),
+    )
     .await?;
 
-    // 3. Confirmed booking with booking deposit only (ready to record remaining_rent & security_deposit)
-    let partial_in = today.plus(5.days());
-    let partial_booking = create!(Booking {
-        booking_reference: "BK-2026-C404",
-        resort: &ammariyah,
-        customer_name: "نورة بنت خالد الدوسري",
-        customer_phone: "0543334455",
-        check_in_date: partial_in,
-        days_count: 1_i32,
-        check_out_date: partial_in.plus(1.day()),
-        total_rent_amount: Decimal::from(1250),
-        status: BookingStatus::Confirmed,
-        notes: Some("متبقي الإيجار والتأمين عند الدخول".to_owned()),
-    })
+    BookingPayment::update_or_create(
+        BookingPayment::receipt_number.eq("RCP-2026-1003-01"),
+        create!(BookingPayment {
+            booking: &bk3,
+            payment_stage: PaymentStage::BookingDeposit,
+            amount: Decimal::from(1000),
+            payment_method: PaymentMethod::PaymentLink,
+            paid_at: now.minus(3.hours()),
+            notes: Some("عربون تأكيد الحجز".to_owned()),
+            ..
+        }),
+    )
     .await?;
 
-    create!(BookingPayment {
-        receipt_number: "RCP-2026-C404-01",
-        booking: &partial_booking,
-        payment_stage: PaymentStage::BookingDeposit,
-        amount: Decimal::from(500),
-        payment_method: PaymentMethod::PaymentLink,
-        paid_at: now.minus(1.day()),
-        notes: Some("عربون تأكيد الحجز".to_owned()),
-    })
+    BookingPayment::update_or_create(
+        BookingPayment::receipt_number.eq("RCP-2026-1003-02"),
+        create!(BookingPayment {
+            booking: &bk3,
+            payment_stage: PaymentStage::RemainingRent,
+            amount: Decimal::from(2700),
+            payment_method: PaymentMethod::BankTransfer,
+            paid_at: now.minus(1.hour()),
+            notes: Some("باقي مبلغ الإيجار عند الدخول".to_owned()),
+            ..
+        }),
+    )
     .await?;
 
-    // 4. Completed booking with settled security deposit (150 SAR damage deduction, 850 SAR refunded)
-    let completed_in = today.minus(5.days());
-    let completed_booking = create!(Booking {
-        booking_reference: "BK-2026-D303",
-        resort: &ammariyah,
-        customer_name: "محمد بن سعود الشمري",
-        customer_phone: "0567778899",
-        check_in_date: completed_in,
-        days_count: 2_i32,
-        check_out_date: completed_in.plus(2.days()),
-        total_rent_amount: Decimal::from(2500),
-        status: BookingStatus::Completed,
-        notes: Some("تم تسليم الاستراحة وتسوية التأمين".to_owned()),
-    })
+    BookingPayment::update_or_create(
+        BookingPayment::receipt_number.eq("RCP-2026-1003-03"),
+        create!(BookingPayment {
+            booking: &bk3,
+            payment_stage: PaymentStage::SecurityDeposit,
+            amount: Decimal::from(500),
+            payment_method: PaymentMethod::Cash,
+            paid_at: now.minus(1.hour()),
+            notes: Some("تأمين مسترد (عهدة لدى الإدارة)".to_owned()),
+            ..
+        }),
+    )
     .await?;
 
-    create!(BookingPayment {
-        receipt_number: "RCP-2026-D303-01",
-        booking: &completed_booking,
-        payment_stage: PaymentStage::BookingDeposit,
-        amount: Decimal::from(750),
-        payment_method: PaymentMethod::PaymentLink,
-        paid_at: now.minus(7.days()),
-        notes: Some("عربون تأكيد الحجز".to_owned()),
-    })
+    // 4. Completed booking with settled security deposit (500 original, 100 deduction, 400 refunded)
+    let bk4_in = today.minus(5.days());
+    let bk4 = Booking::update_or_create(
+        Booking::booking_reference.eq("BK-2026-1004"),
+        create!(Booking {
+            resort: &obhur,
+            customer_name: "طارق بن سعد الغامدي",
+            customer_phone: "0554445566",
+            check_in_date: bk4_in,
+            days_count: 2_i32,
+            check_out_date: bk4_in.plus(2.days()),
+            total_rent_amount: Decimal::from(3700),
+            status: BookingStatus::Completed,
+            notes: Some("إقامة مكتملة وتمت تصفية التأمين عند المغادرة".to_owned()),
+            ..
+        }),
+    )
     .await?;
 
-    create!(BookingPayment {
-        receipt_number: "RCP-2026-D303-02",
-        booking: &completed_booking,
-        payment_stage: PaymentStage::RemainingRent,
-        amount: Decimal::from(1750),
-        payment_method: PaymentMethod::BankTransfer,
-        paid_at: now.minus(5.days()),
-        notes: Some("باقي مبلغ الإيجار".to_owned()),
-    })
+    BookingPayment::update_or_create(
+        BookingPayment::receipt_number.eq("RCP-2026-1004-01"),
+        create!(BookingPayment {
+            booking: &bk4,
+            payment_stage: PaymentStage::BookingDeposit,
+            amount: Decimal::from(1000),
+            payment_method: PaymentMethod::PaymentLink,
+            paid_at: now.minus(4.hours()),
+            notes: Some("عربون تأكيد الحجز".to_owned()),
+            ..
+        }),
+    )
     .await?;
 
-    create!(BookingPayment {
-        receipt_number: "RCP-2026-D303-03",
-        booking: &completed_booking,
-        payment_stage: PaymentStage::SecurityDeposit,
-        amount: Decimal::from(1000),
-        payment_method: PaymentMethod::BankTransfer,
-        paid_at: now.minus(5.days()),
-        notes: Some("تأمين مسترد".to_owned()),
-    })
+    BookingPayment::update_or_create(
+        BookingPayment::receipt_number.eq("RCP-2026-1004-02"),
+        create!(BookingPayment {
+            booking: &bk4,
+            payment_stage: PaymentStage::RemainingRent,
+            amount: Decimal::from(2700),
+            payment_method: PaymentMethod::BankTransfer,
+            paid_at: now.minus(3.hours()),
+            notes: Some("باقي مبلغ الإيجار".to_owned()),
+            ..
+        }),
+    )
     .await?;
 
-    create!(SecuritySettlement {
-        booking: &completed_booking,
-        original_security_amount: Decimal::from(1000),
-        deducted_amount: Decimal::from(150),
-        refunded_amount: Decimal::from(850),
-        deduction_reason: Some("تلف طاولة الجلسة الخارجية".to_owned()),
-        refund_method: RefundMethod::BankTransfer,
-        settled_at: now.minus(3.days()),
-    })
+    BookingPayment::update_or_create(
+        BookingPayment::receipt_number.eq("RCP-2026-1004-03"),
+        create!(BookingPayment {
+            booking: &bk4,
+            payment_stage: PaymentStage::SecurityDeposit,
+            amount: Decimal::from(500),
+            payment_method: PaymentMethod::BankTransfer,
+            paid_at: now.minus(3.hours()),
+            notes: Some("تأمين مسترد".to_owned()),
+            ..
+        }),
+    )
+    .await?;
+
+    SecuritySettlement::update_or_create(
+        SecuritySettlement::booking_id.eq(bk4.id),
+        create!(SecuritySettlement {
+            original_security_amount: Decimal::from(500),
+            deducted_amount: Decimal::from(100),
+            refunded_amount: Decimal::from(400),
+            deduction_reason: Some("تلف إضاءة الجلسة الخارجية".to_owned()),
+            refund_method: RefundMethod::BankTransfer,
+            settled_at: now.minus(1.hour()),
+            ..
+        }),
+    )
+    .await?;
+
+    // 5. Confirmed booking for Al-Ammariya Premium Lounge (725 SAR deposit paid)
+    let bk5_in = today.plus(6.days());
+    let bk5 = Booking::update_or_create(
+        Booking::booking_reference.eq("BK-2026-1005"),
+        create!(Booking {
+            resort: &ammariya,
+            customer_name: "مشاري بن خالد الحربي",
+            customer_phone: "0555556677",
+            check_in_date: bk5_in,
+            days_count: 1_i32,
+            check_out_date: bk5_in.plus(1.day()),
+            total_rent_amount: Decimal::from(1450),
+            status: BookingStatus::Confirmed,
+            notes: Some("حجز مؤكد بدفع 50% عربون".to_owned()),
+            ..
+        }),
+    )
+    .await?;
+
+    BookingPayment::update_or_create(
+        BookingPayment::receipt_number.eq("RCP-2026-1005-01"),
+        create!(BookingPayment {
+            booking: &bk5,
+            payment_stage: PaymentStage::BookingDeposit,
+            amount: Decimal::from(725),
+            payment_method: PaymentMethod::PaymentLink,
+            paid_at: now.minus(1.hour()),
+            notes: Some("عربون تأكيد الحجز (50%)".to_owned()),
+            ..
+        }),
+    )
     .await?;
 
     Ok(())

@@ -1,0 +1,587 @@
+{% extends "layouts.admin" %}
+
+{% block title %}الحجوزات والدفعات | لوحة الإدارة{% endblock %}
+{% block page_title %}إدارة الحجوزات والدفعات الثلاثية{% endblock %}
+
+{% block content %}
+<div x-data="adminBookingsPage()" x-init="init()" class="space-y-5">
+    <!-- Toast Banner -->
+    <div
+        x-show="toast.message"
+        x-cloak
+        :class="toast.type === 'error' ? 'bg-rose-50 border-rose-300 text-rose-900' : 'bg-emerald-50 border-emerald-300 text-emerald-950'"
+        class="rounded-2xl border p-4 shadow-xs flex flex-wrap items-center justify-between gap-3"
+    >
+        <span class="text-sm font-bold" x-text="toast.message"></span>
+        <div class="flex items-center gap-2">
+            <template x-if="toast.whatsappUrl">
+                <a :href="safeHttpUrl(toast.whatsappUrl)" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-extrabold">
+                    إرسال واتساب للعميل
+                </a>
+            </template>
+            <button @click="toast.message = ''" class="px-2.5 py-1.5 rounded-lg hover:bg-black/5 text-xs font-bold">إغلاق</button>
+        </div>
+    </div>
+
+    <!-- Filters: Status Tabs + Search + Resort Selector -->
+    <section class="bg-white rounded-2xl border border-sand-200 shadow-xs p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <!-- Status Tabs -->
+            <div class="flex flex-wrap items-center gap-1.5">
+                <template x-for="st in statusTabs" :key="st.value">
+                    <button
+                        type="button"
+                        @click="filters.status = st.value; loadBookings()"
+                        :class="filters.status === st.value
+                            ? 'bg-[#064e3b] text-white border-[#064e3b]'
+                            : 'bg-sand-50 text-slate-700 border-sand-200 hover:bg-sand-100'"
+                        class="px-3.5 py-1.5 rounded-xl border text-xs font-extrabold transition"
+                        x-text="st.label"
+                    ></button>
+                </template>
+            </div>
+
+            <button
+                type="button"
+                @click="loadBookings()"
+                class="px-3.5 py-1.5 rounded-xl bg-sand-100 hover:bg-sand-200 text-xs font-bold text-slate-700 transition"
+            >
+                تحديث القائمة
+            </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 pt-3 border-t border-sand-100">
+            <div class="md:col-span-7">
+                <input
+                    type="search"
+                    x-model.trim="filters.search"
+                    @input.debounce.300ms="loadBookings()"
+                    placeholder="بحث باسم العميل، رقم الجوال، أو الرقم المرجعي (BK-2026-...)"
+                    class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium focus:border-[#064e3b] focus:ring-2 focus:ring-emerald-200 outline-none"
+                >
+            </div>
+            <div class="md:col-span-5">
+                <select
+                    x-model="filters.resort_id"
+                    @change="loadBookings()"
+                    class="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 outline-none focus:border-[#064e3b]"
+                >
+                    <option value="">جميع الاستراحات</option>
+                    <template x-for="r in resorts" :key="r.id">
+                        <option :value="r.id" x-text="r.name"></option>
+                    </template>
+                </select>
+            </div>
+        </div>
+    </section>
+
+    <!-- Full-Width Bookings Table -->
+    <section class="bg-white rounded-2xl border border-sand-200 shadow-xs overflow-hidden">
+        <div x-show="loading" class="p-10 text-center text-sm font-bold text-slate-500">جاري تحميل الحجوزات...</div>
+
+        <div x-show="!loading && bookings.length === 0" x-cloak class="p-12 text-center space-y-2">
+            <div class="text-base font-extrabold text-slate-700">لا توجد حجوزات مطابقة</div>
+            <p class="text-xs text-slate-500">جرّب تعديل معايير البحث أو التصفية.</p>
+        </div>
+
+        <div x-show="!loading && bookings.length > 0" x-cloak class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-right text-sm">
+                <thead class="bg-sand-50 text-xs font-extrabold text-slate-600">
+                    <tr>
+                        <th class="px-4 py-3.5">المرجع والاستراحة</th>
+                        <th class="px-4 py-3.5">العميل</th>
+                        <th class="px-4 py-3.5">الإقامة</th>
+                        <th class="px-4 py-3.5">الإيجار والمدفوع</th>
+                        <th class="px-4 py-3.5">عهدة التأمين</th>
+                        <th class="px-4 py-3.5">الحالة</th>
+                        <th class="px-4 py-3.5">الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    <template x-for="booking in bookings" :key="booking.id">
+                        <tr class="hover:bg-sand-50/60 transition align-top">
+                            <td class="px-4 py-4">
+                                <div class="font-mono font-extrabold text-[#064e3b] text-xs" dir="ltr" x-text="booking.booking_reference"></div>
+                                <div class="font-bold text-slate-900 mt-0.5" x-text="booking.resort ? booking.resort.name : ('#' + booking.resort_id)"></div>
+                                <template x-if="booking.notes">
+                                    <div class="text-[11px] text-slate-500 mt-1 max-w-[210px] truncate" :title="booking.notes" x-text="booking.notes"></div>
+                                </template>
+                            </td>
+
+                            <td class="px-4 py-4">
+                                <div class="font-bold text-slate-900" x-text="booking.customer_name"></div>
+                                <div class="text-xs font-semibold text-slate-500 mt-0.5" dir="ltr" x-text="booking.customer_phone"></div>
+                            </td>
+
+                            <td class="px-4 py-4 whitespace-nowrap">
+                                <div class="text-xs font-bold text-slate-800" dir="ltr">
+                                    <span x-text="booking.check_in_date"></span>
+                                    <span class="text-slate-400 mx-1">→</span>
+                                    <span x-text="booking.check_out_date"></span>
+                                </div>
+                                <div class="text-[11px] text-slate-500 font-semibold mt-0.5" x-text="booking.days_count + ' يوم'"></div>
+                            </td>
+
+                            <td class="px-4 py-4 whitespace-nowrap">
+                                <div class="text-xs font-extrabold text-slate-900">
+                                    الإجمالي: <span x-text="formatSar(booking.total_rent_amount) + ' ر.س'"></span>
+                                </div>
+                                <div class="text-xs font-bold text-emerald-700 mt-0.5">
+                                    المدفوع: <span x-text="formatSar(paidRent(booking)) + ' ر.س'"></span>
+                                </div>
+                                <div class="text-[11px] font-bold mt-0.5" :class="remainingRent(booking) > 0 ? 'text-amber-700' : 'text-slate-400'">
+                                    المتبقي: <span x-text="formatSar(remainingRent(booking)) + ' ر.س'"></span>
+                                </div>
+                            </td>
+
+                            <td class="px-4 py-4 whitespace-nowrap">
+                                <template x-if="booking.security_settlement">
+                                    <div class="space-y-0.5">
+                                        <span class="inline-flex px-2 py-0.5 rounded-md bg-sky-100 text-sky-900 text-[11px] font-extrabold">تمت التصفية</span>
+                                        <div class="text-[11px] text-slate-600 font-semibold">
+                                            مسترد: <span class="text-emerald-700 font-bold" x-text="formatSar(booking.security_settlement.refunded_amount)"></span>
+                                        </div>
+                                        <div class="text-[11px] text-rose-700 font-bold" x-show="parseFloat(booking.security_settlement.deducted_amount) > 0">
+                                            تلفيات: <span x-text="formatSar(booking.security_settlement.deducted_amount)"></span>
+                                        </div>
+                                    </div>
+                                </template>
+                                <template x-if="!booking.security_settlement && securityCollected(booking) > 0">
+                                    <div>
+                                        <span class="inline-flex px-2.5 py-1 rounded-lg bg-amber-100 text-amber-950 text-xs font-extrabold" x-text="formatSar(securityCollected(booking)) + ' ر.س'"></span>
+                                        <div class="text-[11px] text-amber-700 font-semibold mt-0.5">عهدة معلقة</div>
+                                    </div>
+                                </template>
+                                <template x-if="!booking.security_settlement && securityCollected(booking) === 0">
+                                    <span class="text-xs text-slate-400 font-semibold">لم يُستلم</span>
+                                </template>
+                            </td>
+
+                            <td class="px-4 py-4 whitespace-nowrap">
+                                <span
+                                    :class="statusBadgeClass(booking.status)"
+                                    class="inline-flex px-2.5 py-1 rounded-full text-xs font-extrabold border"
+                                    x-text="statusLabel(booking.status)"
+                                ></span>
+                            </td>
+
+                            <td class="px-4 py-4">
+                                <div class="flex flex-wrap gap-1.5 max-w-[270px]">
+                                    <template x-if="booking.status === 'pending'">
+                                        <button
+                                            type="button"
+                                            @click="confirmBooking(booking)"
+                                            :disabled="busyId === booking.id"
+                                            class="px-2.5 py-1.5 rounded-lg bg-[#064e3b] hover:bg-emerald-900 text-white text-xs font-bold transition"
+                                        >
+                                            تأكيد الحجز
+                                        </button>
+                                    </template>
+
+                                    <template x-if="confirmedWhatsappUrls[booking.id]">
+                                        <a
+                                            :href="safeHttpUrl(confirmedWhatsappUrls[booking.id])"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="px-2.5 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white text-xs font-bold transition"
+                                        >
+                                            واتساب للعميل
+                                        </a>
+                                    </template>
+
+                                    <template x-if="booking.status !== 'completed' && booking.status !== 'cancelled'">
+                                        <button
+                                            type="button"
+                                            @click="openPaymentModal(booking)"
+                                            class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition"
+                                        >
+                                            تسجيل دفعة
+                                        </button>
+                                    </template>
+
+                                    <template x-if="(booking.status === 'confirmed' || booking.status === 'checked_in') && !booking.security_settlement && securityCollected(booking) > 0">
+                                        <button
+                                            type="button"
+                                            @click="openSettleModal(booking)"
+                                            class="px-2.5 py-1.5 rounded-lg bg-[#b45309] hover:bg-amber-800 text-white text-xs font-bold transition"
+                                        >
+                                            تصفية التأمين والخروج
+                                        </button>
+                                    </template>
+
+                                    <a
+                                        :href="'/admin/bookings/' + booking.id + '/receipt'"
+                                        target="_blank"
+                                        rel="noopener"
+                                        class="px-2.5 py-1.5 rounded-lg bg-sand-100 hover:bg-sand-200 text-slate-800 border border-sand-200 text-xs font-bold transition"
+                                    >
+                                        طباعة الإيصال
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- MODAL 1: Record 3-Stage Payment -->
+    <div x-show="paymentModal.open" x-cloak @keydown.escape.window="paymentModal.open = false" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+        <div @click.away="paymentModal.open = false" class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-sand-200 overflow-hidden">
+            <div class="px-5 py-4 border-b border-sand-100 flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-extrabold text-slate-900">تسجيل دفعة مالية</h3>
+                    <p class="text-xs text-slate-500 mt-0.5" x-show="paymentModal.booking">
+                        <span class="font-mono font-bold text-[#064e3b]" dir="ltr" x-text="paymentModal.booking?.booking_reference"></span>
+                        — <span x-text="paymentModal.booking?.customer_name"></span>
+                    </p>
+                </div>
+                <button @click="paymentModal.open = false" class="w-8 h-8 rounded-lg hover:bg-slate-100 font-bold text-slate-500">×</button>
+            </div>
+
+            <form @submit.prevent="submitPayment()" class="p-5 space-y-4">
+                <div x-show="paymentModal.error" x-cloak class="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs font-bold text-rose-800" x-text="paymentModal.error"></div>
+
+                <div x-show="paymentModal.booking" class="grid grid-cols-3 gap-2 rounded-xl bg-sand-50 border border-sand-200 p-3 text-center">
+                    <div>
+                        <div class="text-[11px] text-slate-500">إجمالي الإيجار</div>
+                        <div class="text-xs font-extrabold text-slate-900" x-text="formatSar(paymentModal.booking?.total_rent_amount) + ' ر.س'"></div>
+                    </div>
+                    <div>
+                        <div class="text-[11px] text-slate-500">المتبقي للإيجار</div>
+                        <div class="text-xs font-extrabold text-[#064e3b]" x-text="formatSar(remainingRent(paymentModal.booking)) + ' ر.س'"></div>
+                    </div>
+                    <div>
+                        <div class="text-[11px] text-slate-500">التأمين المستلم</div>
+                        <div class="text-xs font-extrabold text-[#b45309]" x-text="formatSar(securityCollected(paymentModal.booking)) + ' ر.س'"></div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">مرحلة الدفع</label>
+                    <select x-model="paymentModal.form.payment_stage" required class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-bold outline-none focus:border-[#064e3b]">
+                        <option value="booking_deposit">1. عربون تأكيد الحجز (booking_deposit)</option>
+                        <option value="security_deposit">2. مبلغ التأمين المسترد — عهدة (security_deposit)</option>
+                        <option value="remaining_rent">3. باقي مبلغ الإيجار (remaining_rent)</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="text-xs font-bold text-slate-700">المبلغ (ر.س)</label>
+                            <button
+                                type="button"
+                                x-show="paymentModal.form.payment_stage === 'remaining_rent' && remainingRent(paymentModal.booking) > 0"
+                                @click="paymentModal.form.amount = remainingRent(paymentModal.booking).toFixed(2)"
+                                class="text-[11px] font-bold text-[#064e3b] hover:underline"
+                            >
+                                تعبئة المتبقي
+                            </button>
+                        </div>
+                        <input type="number" step="0.01" min="0.01" x-model="paymentModal.form.amount" required placeholder="1000.00" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold outline-none focus:border-[#064e3b]">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">طريقة الدفع</label>
+                        <select x-model="paymentModal.form.payment_method" required class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-bold outline-none focus:border-[#064e3b]">
+                            <option value="bank_transfer">تحويل بنكي</option>
+                            <option value="payment_link">رابط دفع</option>
+                            <option value="cash">نقداً</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">ملاحظات السند (اختياري)</label>
+                    <input type="text" x-model.trim="paymentModal.form.notes" placeholder="مثال: حوالة مصرف الراجحي..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-[#064e3b]">
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                    <button type="button" @click="paymentModal.open = false" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">إلغاء</button>
+                    <button type="submit" :disabled="paymentModal.submitting" class="px-5 py-2 rounded-xl bg-[#064e3b] hover:bg-emerald-900 disabled:opacity-60 text-white text-xs font-extrabold">
+                        <span x-show="!paymentModal.submitting">حفظ الدفعة</span>
+                        <span x-show="paymentModal.submitting">جاري الحفظ...</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: Settle Security Deposit -->
+    <div x-show="settleModal.open" x-cloak @keydown.escape.window="settleModal.open = false" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+        <div @click.away="settleModal.open = false" class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-amber-200 overflow-hidden">
+            <div class="px-5 py-4 border-b border-sand-100 flex items-center justify-between bg-amber-50/70">
+                <div>
+                    <h3 class="text-base font-extrabold text-slate-900">تصفية التأمين المسترد والخروج</h3>
+                    <p class="text-xs text-slate-600 mt-0.5" x-show="settleModal.booking">
+                        <span class="font-mono font-bold text-[#b45309]" dir="ltr" x-text="settleModal.booking?.booking_reference"></span>
+                        — <span x-text="settleModal.booking?.customer_name"></span>
+                    </p>
+                </div>
+                <button @click="settleModal.open = false" class="w-8 h-8 rounded-lg hover:bg-amber-100 font-bold text-slate-600">×</button>
+            </div>
+
+            <form @submit.prevent="submitSettlement()" class="p-5 space-y-4">
+                <div x-show="settleModal.error" x-cloak class="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs font-bold text-rose-800" x-text="settleModal.error"></div>
+
+                <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4 flex items-center justify-between">
+                    <span class="text-xs font-bold text-amber-950">مبلغ التأمين المستلم (العهدة)</span>
+                    <span class="text-xl font-extrabold text-amber-950" x-text="formatSar(settleModal.originalAmount) + ' ر.س'"></span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">خصم تلفيات (ر.س)</label>
+                        <input type="number" step="0.01" min="0" :max="settleModal.originalAmount" x-model.number="settleModal.form.deducted_amount" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold outline-none focus:border-amber-600">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">المبلغ المسترد للعميل</label>
+                        <input type="text" readonly :value="formatSar(computedRefundedAmount) + ' ر.س'" class="w-full rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm font-extrabold text-[#064e3b]">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">
+                        سبب الخصم
+                        <span x-show="Number(settleModal.form.deducted_amount) > 0" class="text-rose-600">* مطلوب</span>
+                    </label>
+                    <textarea rows="2" x-model.trim="settleModal.form.deduction_reason" :required="Number(settleModal.form.deducted_amount) > 0" placeholder="اتركه فارغاً عند عدم وجود تلفيات..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-amber-600"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">طريقة الاسترداد للعميل</label>
+                    <select x-model="settleModal.form.refund_method" required class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-bold outline-none focus:border-amber-600">
+                        <option value="bank_transfer">تحويل بنكي</option>
+                        <option value="cash">نقداً</option>
+                    </select>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                    <button type="button" @click="settleModal.open = false" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">إلغاء</button>
+                    <button type="submit" :disabled="settleModal.submitting || computedRefundedAmount < 0" class="px-5 py-2 rounded-xl bg-[#b45309] hover:bg-amber-800 disabled:opacity-60 text-white text-xs font-extrabold">
+                        <span x-show="!settleModal.submitting">تأكيد التصفية وإغلاق الحجز</span>
+                        <span x-show="settleModal.submitting">جاري التصفية...</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% raw %}
+<script>
+function adminBookingsPage() {
+    return {
+        resorts: [],
+        bookings: [],
+        loading: true,
+        busyId: null,
+        confirmedWhatsappUrls: {},
+        toast: { message: '', type: 'success', whatsappUrl: '' },
+
+        filters: {
+            status: 'all',
+            resort_id: '',
+            search: '',
+        },
+
+        statusTabs: [
+            { value: 'all', label: 'الكل' },
+            { value: 'pending', label: 'قيد الانتظار' },
+            { value: 'confirmed', label: 'مؤكد' },
+            { value: 'checked_in', label: 'تم الدخول' },
+            { value: 'completed', label: 'مكتمل' },
+            { value: 'cancelled', label: 'ملغي' },
+        ],
+
+        paymentModal: {
+            open: false,
+            booking: null,
+            submitting: false,
+            error: '',
+            form: { payment_stage: 'booking_deposit', amount: '', payment_method: 'bank_transfer', notes: '' },
+        },
+
+        settleModal: {
+            open: false,
+            booking: null,
+            originalAmount: 0,
+            submitting: false,
+            error: '',
+            form: { deducted_amount: 0, deduction_reason: '', refund_method: 'bank_transfer' },
+        },
+
+        async init() {
+            await Promise.all([this.loadResorts(), this.loadBookings()]);
+        },
+
+        async loadResorts() {
+            const res = await adminFetch('/api/admin/resorts');
+            if (res.ok) this.resorts = await res.json();
+        },
+
+        async loadBookings() {
+            this.loading = true;
+            try {
+                const params = new URLSearchParams();
+                if (this.filters.status !== 'all') params.set('status', this.filters.status);
+                if (this.filters.resort_id) params.set('resort_id', this.filters.resort_id);
+                if (this.filters.search) params.set('search', this.filters.search);
+                const q = params.toString() ? `?${params.toString()}` : '';
+                const res = await adminFetch(`/api/admin/bookings${q}`);
+                if (res.ok) this.bookings = await res.json();
+            } finally {
+                this.loading = false;
+            }
+        },
+
+        paidRent(booking) {
+            if (!booking || !booking.payments) return 0;
+            return booking.payments
+                .filter((p) => p.payment_stage === 'booking_deposit' || p.payment_stage === 'remaining_rent')
+                .reduce((sum, p) => sum + (parseFloat(p.amount) || 0), 0);
+        },
+
+        remainingRent(booking) {
+            if (!booking) return 0;
+            return Math.max(0, (parseFloat(booking.total_rent_amount) || 0) - this.paidRent(booking));
+        },
+
+        securityCollected(booking) {
+            if (!booking || !booking.payments) return 0;
+            return booking.payments
+                .filter((p) => p.payment_stage === 'security_deposit')
+                .reduce((sum, p) => sum + (parseFloat(p.amount) || 0), 0);
+        },
+
+        async confirmBooking(booking) {
+            this.busyId = booking.id;
+            this.toast = { message: '', type: 'success', whatsappUrl: '' };
+            try {
+                const res = await adminFetch(`/api/admin/bookings/${booking.id}/confirm`, { method: 'POST' });
+                const data = await res.json().catch(() => ({}));
+                if (res.status === 409) {
+                    this.toast = { message: 'تعذر التأكيد: توجد حجوزات مؤكدة متعارضة لنفس التواريخ.', type: 'error', whatsappUrl: '' };
+                    return;
+                }
+                if (!res.ok) {
+                    this.toast = { message: data.message || 'تعذر تأكيد الحجز.', type: 'error', whatsappUrl: '' };
+                    return;
+                }
+                if (data.customer_whatsapp_url) {
+                    this.confirmedWhatsappUrls = { ...this.confirmedWhatsappUrls, [booking.id]: data.customer_whatsapp_url };
+                }
+                this.toast = {
+                    message: `تم تأكيد الحجز ${booking.booking_reference} بنجاح.`,
+                    type: 'success',
+                    whatsappUrl: data.customer_whatsapp_url || '',
+                };
+                await this.loadBookings();
+            } finally {
+                this.busyId = null;
+            }
+        },
+
+        openPaymentModal(booking) {
+            const stage = booking.status === 'pending'
+                ? 'booking_deposit'
+                : (this.remainingRent(booking) > 0 ? 'remaining_rent' : 'security_deposit');
+            this.paymentModal = {
+                open: true,
+                booking,
+                submitting: false,
+                error: '',
+                form: { payment_stage: stage, amount: '', payment_method: 'bank_transfer', notes: '' },
+            };
+        },
+
+        async submitPayment() {
+            const booking = this.paymentModal.booking;
+            if (!booking) return;
+            this.paymentModal.error = '';
+            this.paymentModal.submitting = true;
+            try {
+                const res = await adminFetch(`/api/admin/bookings/${booking.id}/payments`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        payment_stage: this.paymentModal.form.payment_stage,
+                        amount: String(this.paymentModal.form.amount),
+                        payment_method: this.paymentModal.form.payment_method,
+                        notes: this.paymentModal.form.notes || null,
+                    }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    this.paymentModal.error = data.message || 'تعذر تسجيل الدفعة.';
+                    return;
+                }
+                this.paymentModal.open = false;
+                this.toast = { message: `تم تسجيل الدفعة بنجاح (سند رقم ${data.payment.receipt_number}).`, type: 'success', whatsappUrl: '' };
+                await this.loadBookings();
+            } finally {
+                this.paymentModal.submitting = false;
+            }
+        },
+
+        openSettleModal(booking) {
+            this.settleModal = {
+                open: true,
+                booking,
+                originalAmount: this.securityCollected(booking),
+                submitting: false,
+                error: '',
+                form: { deducted_amount: 0, deduction_reason: '', refund_method: 'bank_transfer' },
+            };
+        },
+
+        get computedRefundedAmount() {
+            return Math.round(((Number(this.settleModal.originalAmount) || 0) - (Number(this.settleModal.form.deducted_amount) || 0)) * 100) / 100;
+        },
+
+        async submitSettlement() {
+            const booking = this.settleModal.booking;
+            if (!booking) return;
+            this.settleModal.error = '';
+            this.settleModal.submitting = true;
+            try {
+                const res = await adminFetch(`/api/admin/bookings/${booking.id}/settle-security`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        deducted_amount: Number(this.settleModal.form.deducted_amount || 0).toFixed(2),
+                        refunded_amount: this.computedRefundedAmount.toFixed(2),
+                        deduction_reason: this.settleModal.form.deduction_reason || null,
+                        refund_method: this.settleModal.form.refund_method,
+                    }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    this.settleModal.error = data.message || 'تعذر تصفية التأمين.';
+                    return;
+                }
+                this.settleModal.open = false;
+                this.toast = { message: `تمت تصفية التأمين وإغلاق الحجز ${booking.booking_reference} بنجاح.`, type: 'success', whatsappUrl: '' };
+                await this.loadBookings();
+            } finally {
+                this.settleModal.submitting = false;
+            }
+        },
+
+        statusLabel(status) {
+            return { pending: 'قيد الانتظار', confirmed: 'مؤكد', checked_in: 'تم الدخول', completed: 'مكتمل', cancelled: 'ملغي' }[status] || status;
+        },
+
+        statusBadgeClass(status) {
+            return {
+                pending: 'bg-amber-50 text-amber-800 border-amber-200',
+                confirmed: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+                checked_in: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+                completed: 'bg-slate-100 text-slate-700 border-slate-200',
+                cancelled: 'bg-rose-50 text-rose-700 border-rose-200',
+            }[status] || 'bg-slate-100 text-slate-700 border-slate-200';
+        },
+    };
+}
+</script>
+{% endraw %}
+{% endblock %}

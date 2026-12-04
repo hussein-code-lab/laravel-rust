@@ -1,0 +1,278 @@
+{% extends "layouts.public" %}
+
+{% block title %}منصة حجز الاستراحات والمنتجعات | استكشف واحجز{% endblock %}
+
+{% block content %}
+<div x-data="resortsShowcase()" x-init="init()">
+    <!-- Luxury Hero Section -->
+    <section class="relative overflow-hidden bg-gradient-to-bl from-[#064e3b] via-emerald-950 to-slate-950 text-white">
+        <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(180,83,9,0.28),_transparent_50%)] pointer-events-none"></div>
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 relative z-10">
+            <div class="max-w-3xl space-y-5">
+                <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-amber-400/30 text-amber-200 text-xs font-bold">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    استراحات وشاليهات منتقاة بعناية في الرياض وضواحيها
+                </span>
+                <h1 class="text-3xl sm:text-5xl font-extrabold leading-tight tracking-tight">
+                    إقامات عائلية فاخرة وتجربة حجز سلسة تليق بضيوفك
+                </h1>
+                <p class="text-sm sm:text-lg text-emerald-100/90 leading-relaxed max-w-2xl">
+                    تصفح أبرز المنتجعات والاستراحات الفاخرة، اطّلع على التوافر المباشر لكل يوم على التقويم، وقدّم طلب حجزك مباشرة دون الحاجة لإنشاء حساب.
+                </p>
+            </div>
+
+            <!-- Quick Search Bar -->
+            <div class="mt-10 bg-white/95 backdrop-blur rounded-2xl p-4 sm:p-5 shadow-xl border border-sand-200 text-slate-800 max-w-4xl">
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                    <div class="md:col-span-5">
+                        <label class="block text-xs font-bold text-slate-600 mb-1.5">ابحث باسم الاستراحة أو المرفق</label>
+                        <input
+                            type="text"
+                            x-model.trim="searchQuery"
+                            placeholder="مثال: الدرعية، مسبح مدفأ، بيت شعر..."
+                            class="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium focus:border-[#064e3b] focus:ring-2 focus:ring-emerald-200 outline-none"
+                        >
+                    </div>
+                    <div class="md:col-span-4">
+                        <label class="block text-xs font-bold text-slate-600 mb-1.5">تاريخ الدخول المقترح</label>
+                        <input
+                            type="date"
+                            x-model="preferredDate"
+                            :min="todayStr"
+                            class="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold focus:border-[#064e3b] focus:ring-2 focus:ring-emerald-200 outline-none"
+                        >
+                    </div>
+                    <div class="md:col-span-3">
+                        <a
+                            href="#resorts-showcase"
+                            class="w-full inline-flex items-center justify-center py-2.5 px-4 rounded-xl bg-[#b45309] hover:bg-amber-800 text-white text-sm font-extrabold shadow-xs transition"
+                        >
+                            استعراض الاستراحات
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Trust Highlights -->
+    <section class="border-b border-sand-200 bg-white">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 sm:grid-cols-3 gap-6 text-center sm:text-right">
+            <div class="flex items-center gap-3.5 justify-center sm:justify-start">
+                <div class="w-10 h-10 rounded-xl bg-emerald-50 text-[#064e3b] flex items-center justify-center font-extrabold text-sm">1</div>
+                <div>
+                    <div class="text-sm font-extrabold text-slate-900">توافر حي ومباشر</div>
+                    <div class="text-xs text-slate-500">تقويم محدث لحظياً للأيام المتاحة والمحجوزة</div>
+                </div>
+            </div>
+            <div class="flex items-center gap-3.5 justify-center sm:justify-start">
+                <div class="w-10 h-10 rounded-xl bg-amber-50 text-[#b45309] flex items-center justify-center font-extrabold text-sm">2</div>
+                <div>
+                    <div class="text-sm font-extrabold text-slate-900">أسعار شفافة بالريال</div>
+                    <div class="text-xs text-slate-500">حساب فوري لإجمالي الإيجار بدون رسوم خفية</div>
+                </div>
+            </div>
+            <div class="flex items-center gap-3.5 justify-center sm:justify-start">
+                <div class="w-10 h-10 rounded-xl bg-green-50 text-green-700 flex items-center justify-center font-extrabold text-sm">3</div>
+                <div>
+                    <div class="text-sm font-extrabold text-slate-900">تأكيد سريع عبر واتساب</div>
+                    <div class="text-xs text-slate-500">إرسال تفاصيل الحجز والموقع بضغطة زر واحدة</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Resorts Showcase Grid -->
+    <main id="resorts-showcase" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-8 scroll-mt-24">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+            <div>
+                <span class="text-xs font-extrabold text-[#b45309]">مجموعتنا المختارة</span>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">الاستراحات والمنتجعات المتاحة</h2>
+            </div>
+            <div class="text-xs font-bold text-slate-500" x-show="!loading" x-cloak>
+                عرض <span class="text-[#064e3b] font-extrabold" x-text="filteredResorts.length"></span> استراحة
+            </div>
+        </div>
+
+        <!-- Skeletons -->
+        <template x-if="loading">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                <div class="h-[460px] rounded-3xl bg-white border border-sand-200 animate-pulse"></div>
+                <div class="h-[460px] rounded-3xl bg-white border border-sand-200 animate-pulse"></div>
+            </div>
+        </template>
+
+        <!-- Error State -->
+        <template x-if="error">
+            <div class="rounded-2xl bg-rose-50 border border-rose-200 p-6 text-rose-900 flex flex-wrap items-center justify-between gap-4">
+                <span class="text-sm font-bold" x-text="error"></span>
+                <button @click="loadResorts()" class="px-4 py-2 rounded-xl bg-rose-700 text-white text-xs font-bold hover:bg-rose-800">إعادة المحاولة</button>
+            </div>
+        </template>
+
+        <!-- Empty Search State -->
+        <template x-if="!loading && !error && filteredResorts.length === 0">
+            <div class="rounded-3xl bg-white border border-sand-200 p-14 text-center space-y-3">
+                <h3 class="text-lg font-extrabold text-slate-800">لم يتم العثور على استراحات مطابقة</h3>
+                <p class="text-sm text-slate-500">جرّب مسح كلمات البحث لاستعراض جميع الاستراحات المتاحة.</p>
+                <button @click="searchQuery = ''" class="px-5 py-2.5 rounded-xl bg-[#064e3b] text-white text-xs font-bold">عرض جميع الاستراحات</button>
+            </div>
+        </template>
+
+        <!-- Spacious 2-to-3 Column Luxury Cards Grid -->
+        <div x-show="!loading && filteredResorts.length > 0" x-cloak class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <template x-for="resort in filteredResorts" :key="resort.id">
+                <article class="group bg-white rounded-3xl border border-sand-200 overflow-hidden shadow-xs hover:shadow-xl hover:border-sand-300 transition duration-300 flex flex-col">
+                    <!-- High-Aspect Photo Cover -->
+                    <a :href="resortHref(resort.slug)" class="relative block aspect-[4/3] bg-gradient-to-br from-[#064e3b] via-emerald-900 to-amber-900/80 overflow-hidden">
+                        <template x-if="resort.images && resort.images.length > 0 && safeUrl(resort.images[0]) && !failedImages[resort.images[0]]">
+                            <img
+                                :src="safeUrl(resort.images[0])"
+                                :alt="resort.name"
+                                @error="markImageFailed(resort.images[0])"
+                                class="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                            >
+                        </template>
+                        <template x-if="!resort.images || resort.images.length === 0 || !safeUrl(resort.images[0]) || failedImages[resort.images[0]]">
+                            <div class="w-full h-full flex flex-col items-center justify-center p-6 text-center text-white bg-[radial-gradient(circle_at_top_left,_rgba(245,158,11,0.28),_transparent_55%)]">
+                                <svg class="w-14 h-14 text-amber-300/90 mb-3" fill="none" stroke="currentColor" stroke-width="1.3" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21"/>
+                                </svg>
+                                <span class="text-base font-extrabold" x-text="resort.name"></span>
+                                <span class="text-xs text-emerald-100/80 mt-1">استراحة فاخرة مجهزة بالكامل</span>
+                            </div>
+                        </template>
+
+                        <!-- SAR Daily Rate Badge -->
+                        <div class="absolute top-4 left-4 bg-white/95 backdrop-blur px-3.5 py-2 rounded-2xl shadow-md border border-sand-200 text-right">
+                            <div class="text-base font-extrabold text-[#064e3b] leading-none" x-text="formatSar(resort.price_per_day)"></div>
+                            <div class="text-[11px] font-bold text-[#b45309] mt-0.5">ر.س / يوم</div>
+                        </div>
+
+                        <!-- Location Tag -->
+                        <div class="absolute bottom-3 right-3 bg-slate-950/70 backdrop-blur text-white px-3 py-1 rounded-full text-[11px] font-bold flex items-center gap-1.5">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                            <span>الرياض — موقع موثق</span>
+                        </div>
+                    </a>
+
+                    <!-- Card Body -->
+                    <div class="p-6 flex-1 flex flex-col gap-4">
+                        <div>
+                            <h3 class="text-xl font-extrabold text-slate-900 group-hover:text-[#064e3b] transition" x-text="resort.name"></h3>
+                            <p class="mt-2 text-sm text-slate-600 leading-relaxed line-clamp-2" x-text="resort.description"></p>
+                        </div>
+
+                        <!-- Top Amenities -->
+                        <div class="flex flex-wrap gap-1.5">
+                            <template x-for="(feature, idx) in (resort.features || []).slice(0, 3)" :key="idx">
+                                <span class="px-2.5 py-1 rounded-lg bg-sand-100 text-slate-700 text-xs font-semibold" x-text="feature"></span>
+                            </template>
+                            <template x-if="(resort.features || []).length > 3">
+                                <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-[#064e3b] text-xs font-extrabold" x-text="'+' + (resort.features.length - 3) + ' مرافق'"></span>
+                            </template>
+                        </div>
+
+                        <!-- Primary CTA -->
+                        <div class="mt-auto pt-4 border-t border-sand-100 flex items-center justify-between gap-3">
+                            <a
+                                :href="resortHref(resort.slug)"
+                                class="flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#064e3b] hover:bg-emerald-900 text-white text-sm font-extrabold shadow-xs transition"
+                            >
+                                <span>عرض التفاصيل والحجز</span>
+                                <span aria-hidden="true">←</span>
+                            </a>
+                            <a
+                                x-show="safeUrl(resort.map_url)"
+                                :href="safeUrl(resort.map_url)"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="الموقع على خرائط قوقل"
+                                class="p-3 rounded-xl bg-sand-100 hover:bg-sand-200 text-slate-700 transition"
+                            >
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z"/>
+                                </svg>
+                            </a>
+                        </div>
+                    </div>
+                </article>
+            </template>
+        </div>
+    </main>
+</div>
+
+{% raw %}
+<script>
+function resortsShowcase() {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+    return {
+        todayStr,
+        resorts: [],
+        loading: true,
+        error: '',
+        searchQuery: '',
+        preferredDate: '',
+        failedImages: {},
+
+        async init() {
+            await this.loadResorts();
+        },
+
+        async loadResorts() {
+            this.loading = true;
+            this.error = '';
+            try {
+                const res = await fetch('/api/resorts', { headers: { Accept: 'application/json' } });
+                if (!res.ok) throw new Error('تعذر تحميل الاستراحات حالياً.');
+                this.resorts = await res.json();
+            } catch (err) {
+                this.error = err.message || 'حدث خطأ أثناء تحميل الاستراحات.';
+            } finally {
+                this.loading = false;
+            }
+        },
+
+        get filteredResorts() {
+            const q = this.searchQuery.toLowerCase();
+            if (!q) return this.resorts;
+            return this.resorts.filter((r) => {
+                const haystack = [r.name, r.description, ...(r.features || [])].join(' ').toLowerCase();
+                return haystack.includes(q);
+            });
+        },
+
+        resortHref(slug) {
+            const base = `/resorts/${encodeURIComponent(slug)}`;
+            return this.preferredDate ? `${base}?check_in=${encodeURIComponent(this.preferredDate)}` : base;
+        },
+
+        markImageFailed(url) {
+            this.failedImages = { ...this.failedImages, [url]: true };
+        },
+
+        safeUrl(url) {
+            if (!url || typeof url !== 'string') return '';
+            if (url.startsWith('/') && !url.startsWith('//')) return url;
+            try {
+                const parsed = new URL(url);
+                return (parsed.protocol === 'http:' || parsed.protocol === 'https:') ? parsed.href : '';
+            } catch (_) {
+                return '';
+            }
+        },
+
+        formatSar(value) {
+            const num = parseFloat(value);
+            if (Number.isNaN(num)) return '0.00';
+            return num.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        },
+    };
+}
+</script>
+{% endraw %}
+{% endblock %}

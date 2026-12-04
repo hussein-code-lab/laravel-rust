@@ -1,5 +1,11 @@
+pub mod auth;
 pub mod booking_confirmations;
 pub mod booking_payments;
+pub mod booking_receipts;
 pub mod bookings;
+pub mod dashboard;
 pub mod financial_reports;
+pub mod pages;
+pub mod resort_images;
+pub mod resorts;
 pub mod security_settlements;

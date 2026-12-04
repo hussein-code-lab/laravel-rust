@@ -7,7 +7,7 @@ use crate::models::{Booking, PaymentMethod, PaymentStage};
 use crate::services::{PaymentAndSettlementService, RecordPayment, RecordedPaymentResult};
 
 #[laravel::input]
-#[validate(anyone)]
+#[validate(authenticated)]
 pub struct StoreBookingPayment {
     #[validate(required)]
     pub payment_stage: PaymentStage,

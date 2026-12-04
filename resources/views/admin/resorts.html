@@ -1,0 +1,497 @@
+{% extends "layouts.admin" %}
+
+{% block title %}إدارة الاستراحات | لوحة الإدارة{% endblock %}
+{% block page_title %}إدارة الاستراحات والأسعار ومعرض الصور{% endblock %}
+
+{% block content %}
+<div x-data="adminResortsPage()" x-init="init()" class="space-y-6">
+    <!-- Toast -->
+    <div
+        x-show="toast.message"
+        x-cloak
+        :class="toast.type === 'error' ? 'bg-rose-50 border-rose-300 text-rose-900' : 'bg-emerald-50 border-emerald-300 text-emerald-950'"
+        class="rounded-2xl border p-4 shadow-xs flex items-center justify-between gap-3"
+    >
+        <span class="text-sm font-bold" x-text="toast.message"></span>
+        <button @click="toast.message = ''" class="px-2.5 py-1 rounded-lg hover:bg-black/5 text-xs font-bold">إغلاق</button>
+    </div>
+
+    <div x-show="loading" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="h-72 rounded-2xl bg-white border border-sand-200 animate-pulse"></div>
+        <div class="h-72 rounded-2xl bg-white border border-sand-200 animate-pulse"></div>
+    </div>
+
+    <!-- Resorts Cards -->
+    <div x-show="!loading" x-cloak class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <template x-for="resort in resorts" :key="resort.id">
+            <article class="bg-white rounded-2xl border border-sand-200 shadow-xs p-6 flex flex-col gap-4">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-lg font-extrabold text-slate-900" x-text="resort.name"></h2>
+                            <span
+                                :class="resort.is_active ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-700'"
+                                class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold"
+                                x-text="resort.is_active ? 'نشطة' : 'موقفة'"
+                            ></span>
+                        </div>
+                        <div class="text-xs font-mono text-slate-400 mt-0.5" dir="ltr" x-text="'/resorts/' + resort.slug"></div>
+                    </div>
+                    <div class="px-3.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-[#b45309] font-extrabold text-sm">
+                        <span x-text="formatSar(resort.price_per_day)"></span> ر.س / يوم
+                    </div>
+                </div>
+
+                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed" x-text="resort.description"></p>
+
+                <!-- Thumbnail Strip Preview -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="font-extrabold text-slate-700">صور الاستراحة</span>
+                        <span class="font-bold text-slate-500" x-text="((resort.images || []).length) + ' / 12 صورة'"></span>
+                    </div>
+                    <div class="flex items-center gap-2 overflow-x-auto pb-1">
+                        <template x-for="(img, idx) in (resort.images || [])" :key="idx">
+                            <div class="relative shrink-0 w-20 h-16 rounded-xl overflow-hidden border border-sand-200 bg-sand-100 flex items-center justify-center">
+                                <template x-if="safeHttpUrl(img) && !failedImages[img]">
+                                    <img :src="safeHttpUrl(img)" @error="markImageFailed(img)" class="w-full h-full object-cover" alt="">
+                                </template>
+                                <template x-if="!safeHttpUrl(img) || failedImages[img]">
+                                    <span class="text-[10px] font-bold text-slate-500" x-text="'#' + (idx + 1)"></span>
+                                </template>
+                            </div>
+                        </template>
+                        <template x-if="!resort.images || resort.images.length === 0">
+                            <span class="text-xs text-slate-400 font-semibold">لا توجد صور مرفوعة بعد</span>
+                        </template>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-1.5">
+                    <template x-for="(feature, idx) in (resort.features || [])" :key="idx">
+                        <span class="px-2.5 py-1 rounded-lg bg-sand-50 border border-sand-200 text-xs font-semibold text-slate-700" x-text="feature"></span>
+                    </template>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600 pt-2 border-t border-sand-100">
+                    <div>واتساب: <span class="font-bold text-slate-900" dir="ltr" x-text="resort.whatsapp_number"></span></div>
+                    <div class="truncate">الخريطة: <a :href="safeHttpUrl(resort.map_url)" target="_blank" rel="noopener noreferrer" class="font-bold text-[#064e3b] hover:underline">رابط قوقل ماب</a></div>
+                </div>
+
+                <div class="mt-auto pt-3 border-t border-sand-100 flex flex-wrap items-center justify-between gap-2">
+                    <a :href="'/resorts/' + encodeURIComponent(resort.slug)" target="_blank" rel="noopener" class="text-xs font-bold text-slate-500 hover:text-[#064e3b]">
+                        معاينة صفحة العميل ↗
+                    </a>
+                    <div class="flex items-center gap-2">
+                        <button
+                            type="button"
+                            @click="openGalleryModal(resort)"
+                            class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-[#b45309] text-xs font-extrabold transition"
+                        >
+                            إدارة الصور
+                        </button>
+                        <button
+                            type="button"
+                            @click="openEditModal(resort)"
+                            class="px-4 py-2 rounded-xl bg-[#064e3b] hover:bg-emerald-900 text-white text-xs font-extrabold transition"
+                        >
+                            تعديل البيانات
+                        </button>
+                    </div>
+                </div>
+            </article>
+        </template>
+    </div>
+
+    <!-- Gallery Upload & Management Modal -->
+    <div x-show="galleryModal.open" x-cloak @keydown.escape.window="galleryModal.open = false" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4 overflow-y-auto">
+        <div @click.away="galleryModal.open = false" class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-sand-200 overflow-hidden my-auto">
+            <div class="px-6 py-4 border-b border-sand-100 flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-extrabold text-slate-900">إدارة معرض صور الاستراحة</h3>
+                    <p class="text-xs text-slate-500 mt-0.5" x-text="(galleryModal.resort?.name || '') + ' — ' + ((galleryModal.resort?.images || []).length) + ' / 12 صورة'"></p>
+                </div>
+                <button @click="galleryModal.open = false" class="w-8 h-8 rounded-lg hover:bg-slate-100 font-bold text-slate-500">×</button>
+            </div>
+
+            <div class="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+                <div x-show="galleryModal.error" x-cloak class="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs font-bold text-rose-800" x-text="galleryModal.error"></div>
+
+                <!-- Drag-and-Drop / Multi-file Upload Zone -->
+                <div
+                    @dragover.prevent="galleryModal.dragging = true"
+                    @dragleave.prevent="galleryModal.dragging = false"
+                    @drop.prevent="handleDrop($event)"
+                    :class="galleryModal.dragging ? 'border-[#064e3b] bg-emerald-50' : 'border-sand-300 bg-sand-50/70 hover:border-[#064e3b]'"
+                    class="rounded-2xl border-2 border-dashed p-6 text-center transition space-y-3"
+                >
+                    <div class="w-12 h-12 mx-auto rounded-2xl bg-[#064e3b]/10 text-[#064e3b] flex items-center justify-center">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="text-sm font-extrabold text-slate-800">اسحب الصور وأفلتها هنا أو اختر من جهازك</p>
+                        <p class="text-xs text-slate-500 mt-1">الصيغ المسموحة: JPEG, PNG, WebP — الحد الأقصى 5 ميجابايت للصورة و 12 صورة للاستراحة</p>
+                    </div>
+                    <div>
+                        <label class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#064e3b] hover:bg-emerald-900 text-white text-xs font-extrabold cursor-pointer transition">
+                            <span x-show="!galleryModal.uploading">اختيار صور للرفع</span>
+                            <span x-show="galleryModal.uploading">جاري رفع الصور...</span>
+                            <input
+                                type="file"
+                                multiple
+                                accept="image/jpeg,image/png,image/webp"
+                                :disabled="galleryModal.uploading"
+                                @change="handleFileSelect($event)"
+                                class="hidden"
+                            >
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Live Thumbnail Gallery Grid -->
+                <div>
+                    <h4 class="text-xs font-extrabold text-slate-700 mb-3">الصور الحالية في المعرض</h4>
+                    <template x-if="!galleryModal.resort || !galleryModal.resort.images || galleryModal.resort.images.length === 0">
+                        <div class="rounded-xl border border-sand-200 p-8 text-center text-xs text-slate-400 font-semibold">
+                            لا توجد صور حالياً. ارفع صوراً عالية الدقة لعرضها للعملاء.
+                        </div>
+                    </template>
+                    <div x-show="galleryModal.resort && galleryModal.resort.images && galleryModal.resort.images.length > 0" class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                        <template x-for="(img, idx) in (galleryModal.resort?.images || [])" :key="img + idx">
+                            <div class="group relative rounded-2xl overflow-hidden border border-sand-200 bg-sand-50 aspect-[4/3] flex items-center justify-center">
+                                <template x-if="safeHttpUrl(img) && !failedImages[img]">
+                                    <img :src="safeHttpUrl(img)" @error="markImageFailed(img)" class="w-full h-full object-cover" alt="">
+                                </template>
+                                <template x-if="!safeHttpUrl(img) || failedImages[img]">
+                                    <div class="p-3 text-center text-[11px] font-bold text-slate-500 break-all" x-text="img"></div>
+                                </template>
+
+                                <template x-if="isUploadedResortImage(galleryModal.resort?.id, img)">
+                                    <button
+                                        type="button"
+                                        @click="deleteImage(img)"
+                                        :disabled="galleryModal.deletingUrl === img"
+                                        class="absolute top-2 left-2 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold shadow transition"
+                                    >
+                                        <span x-show="galleryModal.deletingUrl !== img">حذف</span>
+                                        <span x-show="galleryModal.deletingUrl === img">...</span>
+                                    </button>
+                                </template>
+                                <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-slate-950/70 text-white text-[10px] font-bold" x-text="'#' + (idx + 1)"></span>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 bg-sand-50 border-t border-sand-200 flex justify-end">
+                <button type="button" @click="galleryModal.open = false" class="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-extrabold">إغلاق</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Resort Modal -->
+    <div x-show="editModal.open" x-cloak @keydown.escape.window="editModal.open = false" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto">
+        <div @click.away="editModal.open = false" class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-sand-200 overflow-hidden my-auto">
+            <div class="px-6 py-4 border-b border-sand-100 flex items-center justify-between">
+                <h3 class="text-base font-extrabold text-slate-900">تعديل بيانات الاستراحة</h3>
+                <button @click="editModal.open = false" class="w-8 h-8 rounded-lg hover:bg-slate-100 font-bold text-slate-500">×</button>
+            </div>
+
+            <form @submit.prevent="saveResort()" class="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+                <div x-show="editModal.error" x-cloak class="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs font-bold text-rose-800" x-text="editModal.error"></div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">اسم الاستراحة</label>
+                        <input type="text" x-model.trim="editModal.form.name" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold outline-none focus:border-[#064e3b]">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">السعر اليومي (ريال سعودي)</label>
+                        <input type="number" step="0.01" min="0" x-model="editModal.form.price_per_day" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold outline-none focus:border-[#064e3b]">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">الوصف</label>
+                    <textarea rows="3" x-model.trim="editModal.form.description" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#064e3b]"></textarea>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">رقم واتساب الاستراحة</label>
+                        <input type="text" dir="ltr" x-model.trim="editModal.form.whatsapp_number" required class="w-full text-left rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold outline-none focus:border-[#064e3b]">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">رابط خرائط قوقل</label>
+                        <input type="url" dir="ltr" x-model.trim="editModal.form.map_url" required class="w-full text-left rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#064e3b]">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">رابط سناب شات (اختياري)</label>
+                        <input type="url" dir="ltr" x-model.trim="editModal.form.snapchat_url" class="w-full text-left rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#064e3b]">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">رابط تيك توك (اختياري)</label>
+                        <input type="url" dir="ltr" x-model.trim="editModal.form.tiktok_url" class="w-full text-left rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#064e3b]">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">المرافق والمزايا (ميزة واحدة في كل سطر)</label>
+                    <textarea rows="4" x-model="editModal.form.features_text" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm outline-none focus:border-[#064e3b]"></textarea>
+                </div>
+
+                <label class="inline-flex items-center gap-2.5 text-xs font-bold text-slate-700 cursor-pointer">
+                    <input type="checkbox" x-model="editModal.form.is_active" class="rounded border-slate-300 text-[#064e3b]">
+                    <span>الاستراحة نشطة وظاهرة للعملاء</span>
+                </label>
+
+                <div class="pt-4 border-t border-sand-100 flex justify-end gap-2">
+                    <button type="button" @click="editModal.open = false" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">إلغاء</button>
+                    <button type="submit" :disabled="editModal.submitting" class="px-5 py-2 rounded-xl bg-[#064e3b] hover:bg-emerald-900 disabled:opacity-60 text-white text-xs font-extrabold">
+                        <span x-show="!editModal.submitting">حفظ التعديلات</span>
+                        <span x-show="editModal.submitting">جاري الحفظ...</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% raw %}
+<script>
+function adminResortsPage() {
+    return {
+        resorts: [],
+        loading: true,
+        failedImages: {},
+        toast: { message: '', type: 'success' },
+
+        galleryModal: {
+            open: false,
+            resort: null,
+            dragging: false,
+            uploading: false,
+            deletingUrl: '',
+            error: '',
+        },
+
+        editModal: {
+            open: false,
+            resortId: null,
+            submitting: false,
+            error: '',
+            form: {
+                name: '',
+                price_per_day: '',
+                description: '',
+                whatsapp_number: '',
+                map_url: '',
+                snapchat_url: '',
+                tiktok_url: '',
+                features_text: '',
+                is_active: true,
+            },
+        },
+
+        async init() {
+            await this.loadResorts();
+        },
+
+        async loadResorts() {
+            this.loading = true;
+            try {
+                const res = await adminFetch('/api/admin/resorts');
+                if (res.ok) {
+                    this.resorts = await res.json();
+                    if (this.galleryModal.open && this.galleryModal.resort) {
+                        const refreshed = this.resorts.find((r) => r.id === this.galleryModal.resort.id);
+                        if (refreshed) this.galleryModal.resort = refreshed;
+                    }
+                }
+            } finally {
+                this.loading = false;
+            }
+        },
+
+        markImageFailed(url) {
+            this.failedImages = { ...this.failedImages, [url]: true };
+        },
+
+        isUploadedResortImage(resortId, url) {
+            return Boolean(
+                resortId
+                && typeof url === 'string'
+                && (url.startsWith(`/uploads/resorts/${resortId}/`) || url.startsWith('/uploads/resorts/seed/'))
+            );
+        },
+
+        openGalleryModal(resort) {
+            this.galleryModal = {
+                open: true,
+                resort,
+                dragging: false,
+                uploading: false,
+                deletingUrl: '',
+                error: '',
+            };
+        },
+
+        handleFileSelect(event) {
+            const files = Array.from(event.target.files || []);
+            event.target.value = '';
+            if (files.length > 0) this.uploadFiles(files);
+        },
+
+        handleDrop(event) {
+            this.galleryModal.dragging = false;
+            const files = Array.from(event.dataTransfer?.files || []);
+            if (files.length > 0) this.uploadFiles(files);
+        },
+
+        async uploadFiles(files) {
+            const resort = this.galleryModal.resort;
+            if (!resort) return;
+
+            this.galleryModal.error = '';
+            const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+            for (const file of files) {
+                if (!allowedTypes.has(file.type)) {
+                    this.galleryModal.error = 'يُسمح فقط بصور JPEG أو PNG أو WebP.';
+                    return;
+                }
+                if (file.size > 5 * 1024 * 1024) {
+                    this.galleryModal.error = `الملف "${file.name}" يتجاوز الحد الأقصى 5 ميجابايت.`;
+                    return;
+                }
+            }
+
+            const formData = new FormData();
+            for (const file of files) {
+                formData.append('images[]', file);
+            }
+
+            this.galleryModal.uploading = true;
+            try {
+                const res = await adminFetch(`/api/admin/resorts/${resort.id}/images`, {
+                    method: 'POST',
+                    body: formData,
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    if (data.errors) {
+                        this.galleryModal.error = Object.values(data.errors).flat()[0] || data.message;
+                    } else {
+                        this.galleryModal.error = data.message || 'تعذر رفع الصور.';
+                    }
+                    return;
+                }
+                this.galleryModal.resort = data;
+                this.replaceResortInList(data);
+                this.toast = { message: `تم رفع ${files.length} صورة بنجاح إلى معرض "${data.name}".`, type: 'success' };
+            } catch (_) {
+                this.galleryModal.error = 'تعذر الاتصال بالخادم أثناء رفع الصور.';
+            } finally {
+                this.galleryModal.uploading = false;
+            }
+        },
+
+        async deleteImage(imageUrl) {
+            const resort = this.galleryModal.resort;
+            if (!resort) return;
+
+            this.galleryModal.error = '';
+            this.galleryModal.deletingUrl = imageUrl;
+            try {
+                const res = await adminFetch(`/api/admin/resorts/${resort.id}/images`, {
+                    method: 'DELETE',
+                    body: JSON.stringify({ image_url: imageUrl }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    this.galleryModal.error = data.message || 'تعذر حذف الصورة.';
+                    return;
+                }
+                this.galleryModal.resort = data;
+                this.replaceResortInList(data);
+                this.toast = { message: 'تم حذف الصورة من المعرض بنجاح.', type: 'success' };
+            } catch (_) {
+                this.galleryModal.error = 'تعذر الاتصال بالخادم أثناء حذف الصورة.';
+            } finally {
+                this.galleryModal.deletingUrl = '';
+            }
+        },
+
+        replaceResortInList(updated) {
+            this.resorts = this.resorts.map((r) => (r.id === updated.id ? updated : r));
+        },
+
+        openEditModal(resort) {
+            this.editModal = {
+                open: true,
+                resortId: resort.id,
+                submitting: false,
+                error: '',
+                form: {
+                    name: resort.name,
+                    price_per_day: resort.price_per_day,
+                    description: resort.description,
+                    whatsapp_number: resort.whatsapp_number,
+                    map_url: resort.map_url,
+                    snapchat_url: resort.snapchat_url || '',
+                    tiktok_url: resort.tiktok_url || '',
+                    features_text: (resort.features || []).join('\n'),
+                    is_active: Boolean(resort.is_active),
+                },
+            };
+        },
+
+        async saveResort() {
+            this.editModal.error = '';
+            this.editModal.submitting = true;
+            try {
+                const features = this.editModal.form.features_text
+                    .split('\n')
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+
+                const res = await adminFetch(`/api/admin/resorts/${this.editModal.resortId}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({
+                        name: this.editModal.form.name,
+                        price_per_day: String(this.editModal.form.price_per_day),
+                        description: this.editModal.form.description,
+                        whatsapp_number: this.editModal.form.whatsapp_number,
+                        map_url: this.editModal.form.map_url,
+                        snapchat_url: this.editModal.form.snapchat_url || null,
+                        tiktok_url: this.editModal.form.tiktok_url || null,
+                        features,
+                        is_active: this.editModal.form.is_active,
+                    }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    if (data.errors) {
+                        this.editModal.error = Object.values(data.errors).flat()[0] || data.message;
+                    } else {
+                        this.editModal.error = data.message || 'تعذر حفظ التعديلات.';
+                    }
+                    return;
+                }
+                this.editModal.open = false;
+                this.replaceResortInList(data);
+                this.toast = { message: `تم تحديث بيانات "${data.name}" بنجاح.`, type: 'success' };
+            } finally {
+                this.editModal.submitting = false;
+            }
+        },
+    };
+}
+</script>
+{% endraw %}
+{% endblock %}

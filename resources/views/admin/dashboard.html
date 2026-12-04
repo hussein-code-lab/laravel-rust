@@ -1,0 +1,309 @@
+{% extends "layouts.admin" %}
+
+{% block title %}الملخص المالي والعهد | لوحة الإدارة{% endblock %}
+{% block page_title %}الملخص التنفيذي وعهدة التأمين{% endblock %}
+
+{% block content %}
+<div x-data="executiveDashboard()" x-init="init()" class="space-y-6">
+    <!-- Toast -->
+    <div
+        x-show="toast.message"
+        x-cloak
+        :class="toast.type === 'error' ? 'bg-rose-50 border-rose-300 text-rose-900' : 'bg-emerald-50 border-emerald-300 text-emerald-950'"
+        class="rounded-2xl border p-4 shadow-xs flex flex-wrap items-center justify-between gap-3"
+    >
+        <span class="text-sm font-bold" x-text="toast.message"></span>
+        <div class="flex items-center gap-2">
+            <template x-if="toast.whatsappUrl">
+                <a :href="safeHttpUrl(toast.whatsappUrl)" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-extrabold">
+                    إرسال واتساب للعميل الآن
+                </a>
+            </template>
+            <button @click="toast.message = ''" class="px-2.5 py-1.5 rounded-lg hover:bg-black/5 text-xs font-bold">إغلاق</button>
+        </div>
+    </div>
+
+    <!-- Date Range Filter -->
+    <section class="bg-white rounded-2xl border border-sand-200 shadow-xs p-5 flex flex-wrap items-end justify-between gap-4">
+        <div class="flex flex-wrap items-end gap-3">
+            <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">من تاريخ</label>
+                <input type="date" x-model="range.from" class="rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-semibold">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">إلى تاريخ</label>
+                <input type="date" x-model="range.to" class="rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-semibold">
+            </div>
+            <button
+                type="button"
+                @click="loadFinancials()"
+                :disabled="loadingFinancials"
+                class="px-5 py-2.5 rounded-xl bg-[#064e3b] hover:bg-emerald-900 text-white text-xs font-extrabold transition"
+            >
+                تحديث التقرير
+            </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" @click="setPreset('month')" class="px-3.5 py-2 rounded-xl bg-sand-100 hover:bg-sand-200 text-xs font-bold text-slate-700">هذا الشهر</button>
+            <button type="button" @click="setPreset('30days')" class="px-3.5 py-2 rounded-xl bg-sand-100 hover:bg-sand-200 text-xs font-bold text-slate-700">آخر 30 يوم</button>
+            <button type="button" @click="setPreset('year')" class="px-3.5 py-2 rounded-xl bg-sand-100 hover:bg-sand-200 text-xs font-bold text-slate-700">السنة الحالية</button>
+        </div>
+    </section>
+
+    <div x-show="financialsError" x-cloak class="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-xs font-bold text-rose-800" x-text="financialsError"></div>
+
+    <!-- 4 Financial & Custody KPI Cards -->
+    <section x-show="financials" x-cloak class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+        <!-- Net Rent Revenue -->
+        <div class="bg-white rounded-2xl border-2 border-emerald-200 p-5 shadow-xs space-y-2">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-[#064e3b]">صافي إيرادات الإيجار</span>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-extrabold">إيراد فعلي</span>
+            </div>
+            <div class="text-2xl font-extrabold text-slate-950">
+                <span x-text="formatSar(financials?.net_rent_revenue)"></span>
+                <span class="text-xs font-bold text-slate-500">ر.س</span>
+            </div>
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+                عربون (<span class="font-bold text-slate-700" x-text="formatSar(financials?.booking_deposits_total)"></span>)
+                + باقي الإيجار (<span class="font-bold text-slate-700" x-text="formatSar(financials?.remaining_rent_total)"></span>).
+                يستثني التأمينات تماماً.
+            </p>
+        </div>
+
+        <!-- Held Security Custody -->
+        <div class="bg-white rounded-2xl border-2 border-amber-200 p-5 shadow-xs space-y-2">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-[#b45309]">تأمينات معلقة كعهدة</span>
+                <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold">عهدة غير إيرادية</span>
+            </div>
+            <div class="text-2xl font-extrabold text-amber-950">
+                <span x-text="formatSar(financials?.held_security_custody)"></span>
+                <span class="text-xs font-bold text-slate-500">ر.س</span>
+            </div>
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+                مبالغ التأمين المسترد المحتفظ بها للحجوزات النشطة قبل المغادرة والتصفية.
+            </p>
+        </div>
+
+        <!-- Refunded Security Deposits -->
+        <div class="bg-white rounded-2xl border border-sky-200 p-5 shadow-xs space-y-2">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-sky-800">تأمينات مستردة</span>
+                <span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-900 text-[10px] font-extrabold">تم ردها</span>
+            </div>
+            <div class="text-2xl font-extrabold text-sky-950">
+                <span x-text="formatSar(financials?.total_refunded_security_deposits)"></span>
+                <span class="text-xs font-bold text-slate-500">ر.س</span>
+            </div>
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+                إجمالي التأمينات التي أُعيدت للعملاء نقداً أو عبر تحويل بنكي عند الخروج.
+            </p>
+        </div>
+
+        <!-- Damage Deductions -->
+        <div class="bg-white rounded-2xl border border-rose-200 p-5 shadow-xs space-y-2">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-rose-800">خصومات تلفيات</span>
+                <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-900 text-[10px] font-extrabold">موثقة</span>
+            </div>
+            <div class="text-2xl font-extrabold text-rose-950">
+                <span x-text="formatSar(financials?.total_damage_deductions)"></span>
+                <span class="text-xs font-bold text-slate-500">ر.س</span>
+            </div>
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+                مبالغ مستقطعة من التأمين لتغطية تلفيات موثقة أثناء الإقامة.
+            </p>
+        </div>
+    </section>
+
+    <!-- Bottom Grid: Pending Bookings Quick Actions & Accounting Summary -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Recent Pending Bookings Quick-Action List -->
+        <section class="lg:col-span-7 bg-white rounded-2xl border border-sand-200 shadow-xs overflow-hidden">
+            <div class="px-5 py-4 border-b border-sand-100 flex items-center justify-between">
+                <div>
+                    <h2 class="text-sm font-extrabold text-slate-900">طلبات حجز قيد الانتظار (إجراء سريع)</h2>
+                    <p class="text-[11px] text-slate-500 mt-0.5">التواريخ تبقى مفتوحة حتى يتم التأكيد</p>
+                </div>
+                <a href="/admin/bookings" class="text-xs font-extrabold text-[#064e3b] hover:underline">عرض جميع الحجوزات ←</a>
+            </div>
+
+            <div x-show="loadingPending" class="p-8 text-center text-xs font-bold text-slate-500">جاري التحميل...</div>
+
+            <div x-show="!loadingPending && pendingBookings.length === 0" x-cloak class="p-10 text-center space-y-1">
+                <div class="text-sm font-extrabold text-slate-700">لا توجد طلبات معلقة حالياً</div>
+                <div class="text-xs text-slate-500">جميع طلبات الحجز تمت معالجتها.</div>
+            </div>
+
+            <div x-show="!loadingPending && pendingBookings.length > 0" x-cloak class="divide-y divide-slate-100">
+                <template x-for="booking in pendingBookings" :key="booking.id">
+                    <div class="p-4 sm:px-5 flex flex-wrap items-center justify-between gap-3 hover:bg-sand-50/70 transition">
+                        <div class="space-y-0.5">
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono text-xs font-extrabold text-[#064e3b]" dir="ltr" x-text="booking.booking_reference"></span>
+                                <span class="text-xs font-bold text-slate-900" x-text="booking.resort?.name || ''"></span>
+                            </div>
+                            <div class="text-xs text-slate-600 font-semibold">
+                                <span x-text="booking.customer_name"></span>
+                                • <span dir="ltr" x-text="booking.customer_phone"></span>
+                            </div>
+                            <div class="text-[11px] text-slate-500 font-bold" dir="ltr">
+                                <span x-text="booking.check_in_date + ' → ' + booking.check_out_date"></span>
+                                (<span x-text="formatSar(booking.total_rent_amount) + ' SAR'"></span>)
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <button
+                                type="button"
+                                @click="confirmBooking(booking)"
+                                :disabled="busyId === booking.id"
+                                class="px-3.5 py-2 rounded-xl bg-[#064e3b] hover:bg-emerald-900 disabled:opacity-60 text-white text-xs font-extrabold transition"
+                            >
+                                تأكيد الحجز
+                            </button>
+                            <a href="/admin/bookings" class="px-3 py-2 rounded-xl bg-sand-100 hover:bg-sand-200 text-slate-700 text-xs font-bold">
+                                تفاصيل
+                            </a>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </section>
+
+        <!-- Accounting Separation Breakdown -->
+        <section x-show="financials" x-cloak class="lg:col-span-5 bg-white rounded-2xl border border-sand-200 shadow-xs overflow-hidden">
+            <div class="px-5 py-4 border-b border-sand-100 flex items-center justify-between">
+                <h2 class="text-sm font-extrabold text-slate-900">الفصل المحاسبي للفترة</h2>
+                <span class="text-[11px] font-bold text-slate-500" dir="ltr" x-text="financials?.from + ' → ' + financials?.to"></span>
+            </div>
+            <div class="divide-y divide-slate-100 text-xs">
+                <div class="px-5 py-3.5 flex justify-between">
+                    <span class="font-semibold text-slate-600">عربون تأكيد الحجز</span>
+                    <span class="font-extrabold text-slate-900" x-text="formatSar(financials?.booking_deposits_total) + ' ر.س'"></span>
+                </div>
+                <div class="px-5 py-3.5 flex justify-between">
+                    <span class="font-semibold text-slate-600">باقي مبلغ الإيجار</span>
+                    <span class="font-extrabold text-slate-900" x-text="formatSar(financials?.remaining_rent_total) + ' ر.س'"></span>
+                </div>
+                <div class="px-5 py-3.5 bg-emerald-50/70 flex justify-between">
+                    <span class="font-extrabold text-[#064e3b]">صافي إيرادات الإيجار</span>
+                    <span class="font-extrabold text-[#064e3b] text-sm" x-text="formatSar(financials?.net_rent_revenue) + ' ر.س'"></span>
+                </div>
+                <div class="px-5 py-3.5 bg-amber-50/60 flex justify-between">
+                    <span class="font-extrabold text-amber-950">تأمينات معلقة كعهدة</span>
+                    <span class="font-extrabold text-amber-900" x-text="formatSar(financials?.held_security_custody) + ' ر.س'"></span>
+                </div>
+                <div class="px-5 py-3.5 flex justify-between">
+                    <span class="font-semibold text-slate-600">تأمينات مستردة للعملاء</span>
+                    <span class="font-extrabold text-sky-800" x-text="formatSar(financials?.total_refunded_security_deposits) + ' ر.س'"></span>
+                </div>
+                <div class="px-5 py-3.5 flex justify-between">
+                    <span class="font-semibold text-slate-600">خصومات التلفيات</span>
+                    <span class="font-extrabold text-rose-700" x-text="formatSar(financials?.total_damage_deductions) + ' ر.س'"></span>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+
+{% raw %}
+<script>
+function executiveDashboard() {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const formatDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+    return {
+        range: {
+            from: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`,
+            to: formatDate(new Date(now.getFullYear(), now.getMonth() + 1, 0)),
+        },
+        financials: null,
+        loadingFinancials: false,
+        financialsError: '',
+
+        pendingBookings: [],
+        loadingPending: true,
+        busyId: null,
+        toast: { message: '', type: 'success', whatsappUrl: '' },
+
+        async init() {
+            await Promise.all([this.loadFinancials(), this.loadPending()]);
+        },
+
+        async loadFinancials() {
+            this.loadingFinancials = true;
+            this.financialsError = '';
+            try {
+                const params = new URLSearchParams({ from: this.range.from, to: this.range.to });
+                const res = await adminFetch(`/api/admin/reports/financials?${params.toString()}`);
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    this.financialsError = data.message || 'تعذر تحميل التقرير المالي.';
+                    return;
+                }
+                this.financials = data;
+            } catch (_) {
+                this.financialsError = 'تعذر الاتصال بالخادم.';
+            } finally {
+                this.loadingFinancials = false;
+            }
+        },
+
+        async loadPending() {
+            this.loadingPending = true;
+            try {
+                const res = await adminFetch('/api/admin/bookings?status=pending');
+                if (res.ok) this.pendingBookings = await res.json();
+            } finally {
+                this.loadingPending = false;
+            }
+        },
+
+        setPreset(preset) {
+            const d = new Date();
+            if (preset === 'month') {
+                this.range.from = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-01`;
+                this.range.to = formatDate(new Date(d.getFullYear(), d.getMonth() + 1, 0));
+            } else if (preset === '30days') {
+                this.range.from = formatDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 30));
+                this.range.to = formatDate(d);
+            } else if (preset === 'year') {
+                this.range.from = `${d.getFullYear()}-01-01`;
+                this.range.to = `${d.getFullYear()}-12-31`;
+            }
+            this.loadFinancials();
+        },
+
+        async confirmBooking(booking) {
+            this.busyId = booking.id;
+            this.toast = { message: '', type: 'success', whatsappUrl: '' };
+            try {
+                const res = await adminFetch(`/api/admin/bookings/${booking.id}/confirm`, { method: 'POST' });
+                const data = await res.json().catch(() => ({}));
+                if (res.status === 409) {
+                    this.toast = { message: 'تعذر التأكيد: يوجد تعارض مع حجز مؤكد آخر في نفس التواريخ.', type: 'error', whatsappUrl: '' };
+                    return;
+                }
+                if (!res.ok) {
+                    this.toast = { message: data.message || 'تعذر تأكيد الحجز.', type: 'error', whatsappUrl: '' };
+                    return;
+                }
+                this.toast = {
+                    message: `تم تأكيد الحجز ${booking.booking_reference} بنجاح.`,
+                    type: 'success',
+                    whatsappUrl: data.customer_whatsapp_url || '',
+                };
+                await Promise.all([this.loadPending(), this.loadFinancials()]);
+            } finally {
+                this.busyId = null;
+            }
+        },
+    };
+}
+</script>
+{% endraw %}
+{% endblock %}

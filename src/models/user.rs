@@ -10,6 +10,8 @@ pub struct User {
     pub name: String,
     pub email: String,
     pub email_verified_at: Option<Timestamp>,
+    #[default]
+    pub is_admin: bool,
     #[serde(skip)]
     pub password: PasswordHash,
     #[serde(skip)]
@@ -27,8 +29,13 @@ impl UserFactory {
             name: fake.name(),
             email: fake.unique().email(),
             email_verified_at: laravel::now(),
+            is_admin: false,
             password: "password",
         })
+    }
+
+    pub fn admin(self) -> Self {
+        self.state(|user, _| user.is_admin(true))
     }
 
     pub fn unverified(self) -> Self {

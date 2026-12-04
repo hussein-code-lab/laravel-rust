@@ -11,7 +11,7 @@ fn zero_decimal() -> Decimal {
 }
 
 #[laravel::input]
-#[validate(anyone)]
+#[validate(authenticated)]
 pub struct StoreSecuritySettlement {
     #[serde(default = "zero_decimal")]
     pub deducted_amount: Decimal,

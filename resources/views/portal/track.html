@@ -1,0 +1,336 @@
+{% extends "layouts.public" %}
+
+{% block title %}تتبع حجزك | منصة حجز الاستراحات والمنتجعات{% endblock %}
+
+{% block content %}
+<div x-data="bookingTracker()" x-init="init()" class="max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-8">
+    <!-- Hero Intro -->
+    <div class="text-center space-y-3 max-w-2xl mx-auto">
+        <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-[#b45309] text-xs font-extrabold">
+            متابعة فورية وآمنة لحالة الحجز
+        </span>
+        <h1 class="text-2xl sm:text-4xl font-extrabold text-[#064e3b]">تتبع حجزك والدفعات المالية</h1>
+        <p class="text-sm text-slate-600 leading-relaxed">
+            أدخل الرقم المرجعي للحجز ورقم الجوال المسجل للاطلاع على حالة الحجز، جدول الدفعات، وموقف عهدة التأمين المسترد.
+        </p>
+    </div>
+
+    <!-- Lookup Card -->
+    <section class="bg-white rounded-3xl border border-sand-200 shadow-sm p-6 sm:p-8">
+        <div x-show="error" x-cloak class="mb-5 rounded-2xl bg-rose-50 border border-rose-200 p-4 text-rose-900 text-sm font-bold" x-text="error"></div>
+
+        <form @submit.prevent="submitLookup()" class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+            <div class="md:col-span-5">
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">رقم الحجز المرجعي</label>
+                <input
+                    type="text"
+                    dir="ltr"
+                    x-model.trim="form.booking_reference"
+                    placeholder="BK-2026-XXXX"
+                    required
+                    minlength="4"
+                    class="w-full text-left uppercase font-mono rounded-xl border border-slate-300 px-4 py-3 text-sm font-extrabold text-slate-900 focus:border-[#064e3b] focus:ring-2 focus:ring-emerald-200 outline-none"
+                >
+            </div>
+            <div class="md:col-span-4">
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">رقم الجوال المسجل</label>
+                <input
+                    type="tel"
+                    dir="ltr"
+                    x-model.trim="form.customer_phone"
+                    placeholder="05xxxxxxxx"
+                    required
+                    minlength="9"
+                    class="w-full text-left rounded-xl border border-slate-300 px-4 py-3 text-sm font-bold text-slate-900 focus:border-[#064e3b] focus:ring-2 focus:ring-emerald-200 outline-none"
+                >
+            </div>
+            <div class="md:col-span-3">
+                <button
+                    type="submit"
+                    :disabled="loading"
+                    class="w-full py-3 px-5 rounded-xl bg-[#064e3b] hover:bg-emerald-900 disabled:opacity-60 text-white text-sm font-extrabold shadow-xs transition"
+                >
+                    <span x-show="!loading">بحث وتتبع</span>
+                    <span x-show="loading">جاري البحث...</span>
+                </button>
+            </div>
+        </form>
+    </section>
+
+    <!-- Tracked Booking Result -->
+    <template x-if="result">
+        <div class="space-y-6">
+            <!-- Status Stepper Card -->
+            <section class="bg-white rounded-3xl border border-sand-200 shadow-sm p-6 sm:p-8 space-y-6">
+                <div class="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-sand-100">
+                    <div>
+                        <span class="text-xs font-bold text-slate-500">رقم الحجز المرجعي</span>
+                        <div class="font-mono text-xl font-extrabold text-[#064e3b]" dir="ltr" x-text="result.booking_reference"></div>
+                    </div>
+                    <span
+                        :class="statusBadgeClass(result.status)"
+                        class="inline-flex items-center px-4 py-1.5 rounded-full text-xs font-extrabold border"
+                        x-text="result.status_label"
+                    ></span>
+                </div>
+
+                <!-- Cancelled Banner -->
+                <template x-if="result.status === 'cancelled'">
+                    <div class="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-sm font-bold text-rose-900">
+                        تم إلغاء هذا الحجز. للتفاصيل أو لإجراء حجز جديد يرجى التواصل مع الإدارة عبر واتساب.
+                    </div>
+                </template>
+
+                <!-- Visual 4-Step Progress Stepper -->
+                <template x-if="result.status !== 'cancelled'">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <template x-for="(step, idx) in statusSteps" :key="step.key">
+                            <div
+                                :class="stepReached(idx)
+                                    ? 'bg-emerald-50 border-[#064e3b] text-[#064e3b]'
+                                    : 'bg-sand-50 border-sand-200 text-slate-400'"
+                                class="rounded-2xl border p-4 text-center space-y-1.5 transition"
+                            >
+                                <div
+                                    :class="stepReached(idx) ? 'bg-[#064e3b] text-white' : 'bg-slate-200 text-slate-500'"
+                                    class="w-8 h-8 mx-auto rounded-full flex items-center justify-center text-xs font-extrabold"
+                                    x-text="stepReached(idx) ? '✓' : (idx + 1)"
+                                ></div>
+                                <div class="text-xs font-extrabold" x-text="step.label"></div>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+
+                <!-- Stay & Resort Details -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                    <div class="rounded-2xl bg-sand-50 border border-sand-200 p-4">
+                        <div class="text-xs text-slate-500 font-semibold">الاستراحة</div>
+                        <a
+                            :href="'/resorts/' + encodeURIComponent(result.resort.slug)"
+                            class="block text-sm font-extrabold text-[#064e3b] hover:underline mt-1"
+                            x-text="result.resort.name"
+                        ></a>
+                    </div>
+                    <div class="rounded-2xl bg-sand-50 border border-sand-200 p-4">
+                        <div class="text-xs text-slate-500 font-semibold">فترة الإقامة</div>
+                        <div class="text-sm font-extrabold text-slate-900 mt-1" dir="ltr" x-text="result.check_in_date + ' → ' + result.check_out_date"></div>
+                        <div class="text-[11px] font-bold text-slate-500 mt-0.5" x-text="result.days_count + ' يوم'"></div>
+                    </div>
+                    <div class="rounded-2xl bg-sand-50 border border-sand-200 p-4 flex flex-col justify-between gap-2">
+                        <div class="text-xs text-slate-500 font-semibold">موقع الاستراحة</div>
+                        <a
+                            x-show="safeUrl(result.resort.map_url)"
+                            :href="safeUrl(result.resort.map_url)"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition"
+                        >
+                            فتح في خرائط قوقل
+                        </a>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Payment & Security Deposit Ledger Card -->
+            <section class="bg-white rounded-3xl border border-sand-200 shadow-sm p-6 sm:p-8 space-y-6">
+                <h2 class="text-lg font-extrabold text-slate-900">ملخص الدفعات وعهدة التأمين المسترد</h2>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+                    <div class="rounded-2xl bg-sand-50 border border-sand-200 p-4">
+                        <div class="text-[11px] text-slate-500 font-bold">إجمالي الإيجار</div>
+                        <div class="text-base font-extrabold text-slate-900 mt-1" x-text="formatSar(result.financial_summary.total_rent_amount) + ' ر.س'"></div>
+                    </div>
+                    <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-4">
+                        <div class="text-[11px] text-emerald-800 font-bold">المدفوع للإيجار</div>
+                        <div class="text-base font-extrabold text-[#064e3b] mt-1" x-text="formatSar(result.financial_summary.total_rent_paid) + ' ر.س'"></div>
+                    </div>
+                    <div class="rounded-2xl bg-sand-50 border border-sand-200 p-4">
+                        <div class="text-[11px] text-slate-500 font-bold">المتبقي من الإيجار</div>
+                        <div class="text-base font-extrabold text-slate-900 mt-1" x-text="formatSar(result.financial_summary.remaining_rent_due) + ' ر.س'"></div>
+                    </div>
+                    <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4">
+                        <div class="text-[11px] text-[#b45309] font-bold">التأمين المسترد</div>
+                        <div class="text-base font-extrabold text-amber-950 mt-1" x-text="formatSar(result.financial_summary.security_deposit_paid) + ' ر.س'"></div>
+                    </div>
+                </div>
+
+                <!-- Security Settlement Details (if completed) -->
+                <template x-if="result.financial_summary.security_settlement">
+                    <div class="rounded-2xl bg-sky-50 border border-sky-200 p-5 space-y-3 text-xs">
+                        <div class="font-extrabold text-sky-950 text-sm">تمت تصفية التأمين المسترد عند المغادرة</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>أصل التأمين: <span class="font-extrabold text-slate-900" x-text="formatSar(result.financial_summary.security_settlement.original_security_amount) + ' ر.س'"></span></div>
+                            <div>خصم تلفيات: <span class="font-extrabold text-rose-700" x-text="formatSar(result.financial_summary.security_settlement.deducted_amount) + ' ر.س'"></span></div>
+                            <div>المسترد لك: <span class="font-extrabold text-[#064e3b]" x-text="formatSar(result.financial_summary.security_settlement.refunded_amount) + ' ر.س'"></span></div>
+                        </div>
+                        <template x-if="result.financial_summary.security_settlement.deduction_reason">
+                            <div class="text-rose-800 pt-2 border-t border-sky-200">
+                                سبب الخصم: <span class="font-bold" x-text="result.financial_summary.security_settlement.deduction_reason"></span>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+
+                <!-- Recorded Receipts Table -->
+                <div class="space-y-2.5">
+                    <h3 class="text-sm font-extrabold text-slate-800">سندات الدفع المسجلة</h3>
+                    <template x-if="!result.payments || result.payments.length === 0">
+                        <div class="rounded-2xl border border-dashed border-sand-300 p-5 text-center text-xs text-slate-500 font-semibold">
+                            لم تُسجل دفعات بعد. تواصل مع الإدارة عبر واتساب لإتمام سداد العربون وتأكيد الحجز.
+                        </div>
+                    </template>
+                    <template x-if="result.payments && result.payments.length > 0">
+                        <div class="overflow-x-auto rounded-2xl border border-sand-200">
+                            <table class="min-w-full divide-y divide-sand-200 text-xs text-right">
+                                <thead class="bg-sand-50 font-extrabold text-slate-600">
+                                    <tr>
+                                        <th class="px-4 py-3">رقم السند</th>
+                                        <th class="px-4 py-3">المرحلة</th>
+                                        <th class="px-4 py-3">طريقة الدفع</th>
+                                        <th class="px-4 py-3">المبلغ</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-sand-100">
+                                    <template x-for="p in result.payments" :key="p.receipt_number">
+                                        <tr>
+                                            <td class="px-4 py-3 font-mono font-bold text-[#064e3b]" dir="ltr" x-text="p.receipt_number"></td>
+                                            <td class="px-4 py-3 font-bold text-slate-800" x-text="stageLabel(p.payment_stage)"></td>
+                                            <td class="px-4 py-3 text-slate-600" x-text="methodLabel(p.payment_method)"></td>
+                                            <td class="px-4 py-3 font-extrabold text-slate-900" x-text="formatSar(p.amount) + ' ر.س'"></td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </template>
+                </div>
+
+                <!-- WhatsApp CTA -->
+                <div class="pt-3 border-t border-sand-100 flex flex-wrap items-center justify-between gap-3">
+                    <p class="text-xs text-slate-500">هل لديك استفسار حول حجزك أو موعد الدخول؟</p>
+                    <a
+                        :href="safeUrl(result.whatsapp_url)"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-green-600 hover:bg-green-700 text-white text-sm font-extrabold shadow-sm transition"
+                    >
+                        <span>تواصل مع الإدارة عبر واتساب</span>
+                    </a>
+                </div>
+            </section>
+        </div>
+    </template>
+</div>
+
+{% raw %}
+<script>
+function bookingTracker() {
+    const params = new URLSearchParams(window.location.search);
+    const initialRef = (params.get('ref') || '').trim().toUpperCase();
+
+    return {
+        form: {
+            booking_reference: initialRef,
+            customer_phone: '',
+        },
+        loading: false,
+        error: '',
+        result: null,
+
+        statusSteps: [
+            { key: 'pending', label: 'قيد الانتظار' },
+            { key: 'confirmed', label: 'مؤكد' },
+            { key: 'checked_in', label: 'تم الدخول' },
+            { key: 'completed', label: 'مكتمل' },
+        ],
+
+        init() {},
+
+        stepReached(stepIndex) {
+            if (!this.result) return false;
+            const order = ['pending', 'confirmed', 'checked_in', 'completed'];
+            const current = order.indexOf(this.result.status);
+            return current >= stepIndex;
+        },
+
+        async submitLookup() {
+            this.error = '';
+            this.result = null;
+            this.loading = true;
+            try {
+                const res = await fetch('/api/bookings/track', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                    },
+                    body: JSON.stringify({
+                        booking_reference: this.form.booking_reference,
+                        customer_phone: this.form.customer_phone,
+                    }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.status === 429) {
+                    this.error = 'تم إجراء عدة محاولات خلال وقت قصير. يرجى الانتظار دقيقة ثم المحاولة مجدداً.';
+                    return;
+                }
+                if (!res.ok) {
+                    this.error = data.message || 'لم يتم العثور على حجز مطابق للبيانات المدخلة';
+                    return;
+                }
+                this.result = data;
+            } catch (_) {
+                this.error = 'تعذر الاتصال بالخادم. يرجى المحاولة مرة أخرى.';
+            } finally {
+                this.loading = false;
+            }
+        },
+
+        statusBadgeClass(status) {
+            return {
+                pending: 'bg-amber-50 text-amber-800 border-amber-200',
+                confirmed: 'bg-emerald-50 text-[#064e3b] border-emerald-200',
+                checked_in: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+                completed: 'bg-slate-100 text-slate-700 border-slate-200',
+                cancelled: 'bg-rose-50 text-rose-700 border-rose-200',
+            }[status] || 'bg-slate-100 text-slate-700 border-slate-200';
+        },
+
+        stageLabel(stage) {
+            return {
+                booking_deposit: 'عربون تأكيد الحجز',
+                security_deposit: 'تأمين مسترد (عهدة)',
+                remaining_rent: 'باقي مبلغ الإيجار',
+            }[stage] || stage;
+        },
+
+        methodLabel(method) {
+            return {
+                payment_link: 'رابط دفع',
+                bank_transfer: 'تحويل بنكي',
+                cash: 'نقداً',
+            }[method] || method;
+        },
+
+        safeUrl(url) {
+            if (!url || typeof url !== 'string') return '';
+            if (url.startsWith('/') && !url.startsWith('//')) return url;
+            try {
+                const parsed = new URL(url);
+                return (parsed.protocol === 'http:' || parsed.protocol === 'https:') ? parsed.href : '';
+            } catch (_) {
+                return '';
+            }
+        },
+
+        formatSar(value) {
+            const num = parseFloat(value);
+            if (Number.isNaN(num)) return '0.00';
+            return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        },
+    };
+}
+</script>
+{% endraw %}
+{% endblock %}
