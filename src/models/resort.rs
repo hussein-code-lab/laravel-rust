@@ -54,9 +54,7 @@ impl ResortFactory {
                 "مجلس رجال ونساء منفصل".to_owned(),
                 "مسطحات خضراء وجلسات خارجية".to_owned(),
             ]),
-            images: db::Json(vec![
-                "https://cdn.example.sa/resorts/default-1.jpg".to_owned(),
-            ]),
+            images: db::Json(vec!["https://cdn.example.sa/resorts/default-1.jpg".to_owned(),]),
             is_active: true,
         })
     }

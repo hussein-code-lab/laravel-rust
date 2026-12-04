@@ -71,11 +71,7 @@ impl BookingFactory {
         let check_in_date = laravel::time::today().plus(7.days());
         let days_count = 2_i32;
         let check_out_date = check_in_date.plus(i64::from(days_count).days());
-        let reference = format!(
-            "BK-{}-{:04}",
-            check_in_date.year(),
-            fake.unique().number(1000..9999)
-        );
+        let reference = format!("BK-{}-{:04}", check_in_date.year(), fake.unique().number(1000..9999));
 
         create!(Booking {
             booking_reference: reference,
